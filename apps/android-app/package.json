@@ -1,0 +1,37 @@
+{
+  "name": "@ash/android-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android 本地界面（Vite + React）：打包进 APK 的手环测试/诊断界面，不依赖 PC 网址",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"android-app: 无 lint 规则\" && exit 0",
+    "test": "echo \"android-app: 测试在 @ash/web（共用 lib）\" && exit 0"
+  },
+  "dependencies": {
+    "@ash/band-protocol": "workspace:*",
+    "@ash/core": "workspace:*",
+    "@ash/ui": "workspace:*",
+    "@capacitor-community/bluetooth-le": "^6.1.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.2",
+    "lucide-react": "^0.474.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.1",
+    "postcss-import": "^16.1.0",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7"
+  }
+}

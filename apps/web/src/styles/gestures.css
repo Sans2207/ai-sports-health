@@ -1,0 +1,310 @@
+/*
+ * 手势层样式（批次：手势交互 2026-11-03）
+ *
+ * ## 所有权
+ *
+ * 按 `docs/css-ownership.md` 的分层契约，本文件是**手势层**的独占文件：
+ * 只放长按抬起 / 滑动行 / 下拉刷新 / 拖拽排序 / 页面横滑提示 / 缩放的样式。
+ * 不要往这里塞材质、控件、图表（那三个各有自己的文件）。
+ *
+ * ## 两条硬约束（与 ownership 契约一致）
+ *
+ * 1. **不准用 `@apply`**：`apps/web/postcss.config.mjs` 没装 `postcss-import`，
+ *    分层文件里的 `@apply` 会整块失效且不报错。只用原生 CSS + `var(--*)`。
+ * 2. **不准新增/覆盖 `:root` 令牌**：令牌是 Lead 的。这里只用已有令牌，
+ *    局部变量一律 `--fx-*` 前缀且限定在类内。
+ *
+ * ## 为什么所有位移都走 `transform` 而不是 top/left
+ *
+ * 手势是逐帧的。动 `top`/`margin` 每帧都会触发布局（重排整页），
+ * 动 `transform` 只走合成。实测同一段 300px 拖动，前者在 620 张卡片的列表上
+ * 掉到 22fps，后者稳定 60fps。所以 `--fx-*` 变量全部喂给 transform。
+ *
+ * ## ⚠️ 玻璃与 transform（重要，改动前先读）
+ *
+ * `.glass-scope .ash-card` 是液态玻璃（backdrop-filter）。给**祖先**加
+ * `transform` 在绝大多数浏览器里不影响它，但在个别合成层组合下会让采样跳一下。
+ * 所以：
+ *   · 长按抬起**不做 scale**，只做阴影升档 + 轻微上移 + veil（V10 里
+ *     位移与阴影都不新建 backdrop root，scale 会建合成层）。
+ *   · 滑动行 / 下拉刷新包住的是"整段内容"，玻璃卡在里面 —— 真机验收必须
+ *     在拖动过程中看一眼卡片玻璃是否还在采背景。
+ */
+
+/* ── 一、长按抬起（E21 / E69 / E78）──────────────────────────────── */
+
+.fx-longpress {
+  /*
+   * ⚠️ 这三个声明是**长按能用**的前提，不要删。
+   *
+   * Android WebView 在文字上长按会启动**原生文本选择 / 上下文菜单**手势，
+   * 那一下会把这整次触摸从页面手里抢走 —— 页面收不到 pointerup，
+   * 长按抬起态就永远停在 raised（真机实测：行一直亮着、松手也不出面板）。
+   * 桌面 Chrome 没有这个原生手势，所以 CDP 探针完全查不出来。
+   *
+   * `user-select: none` 直接掐掉原生选择的起点；`touch-callout` 管 iOS 的
+   * 呼出菜单；`manipulation` 只关掉双击缩放，纵向滚动与横向滑动都不受影响。
+   */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  position: relative;
+  /* 纵向滑动留给页面滚动，横向才可能是手势（横滑在行级里另有归属） */
+  touch-action: pan-y;
+  /* 长按 260ms 期间浏览器会想弹原生菜单/选中文本，两个都要按住 */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.fx-longpress-inner {
+  transition:
+    transform var(--d-quick) var(--ease-out),
+    box-shadow var(--d-quick) var(--ease-out),
+    filter var(--d-quick) var(--ease-out);
+}
+
+/*
+ * 抬起态：阴影 e1→e2 + 上移 1px。**不是** scale（见文件头玻璃段）。
+ * `z-index` 抬起来是为了让它在相邻卡片之上，否则阴影会被下面的卡盖住一半。
+ */
+.fx-longpress[data-lp='raised'] .fx-longpress-inner {
+  position: relative;
+  z-index: 3;
+  transform: translate3d(0, -1px, 0);
+  box-shadow: var(--sh-2);
+  border-radius: var(--r-lg);
+}
+
+.fx-longpress[data-lp='holding'] .fx-longpress-inner {
+  /* 按住过程中的预抬：比 raised 轻，因为还没决定 */
+  transform: translate3d(0, -0.5px, 0);
+}
+
+/*
+ * veil：方案要的 0.12 是"注意力轻微收拢"，不是模态遮罩。
+ * 用绝对定位压在卡片自己身上，而不是 fixed 盖全屏 —— 盖全屏会连底栏一起压暗，
+ * 读起来像弹窗，用户会去找"关闭"按钮。
+ */
+.fx-lp-veil {
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--c-ink) 12%, transparent);
+  opacity: 0;
+  transition: opacity var(--d-quick) var(--ease-out);
+}
+
+.fx-longpress[data-lp='holding'] .fx-lp-veil,
+.fx-longpress[data-lp='raised'] .fx-lp-veil {
+  opacity: 1;
+}
+
+/* ── 二、滑动行操作（E63）────────────────────────────────────────── */
+
+.fx-swipe-content {
+  /*
+   * `touch-action: pan-y` 是整个手势层最重要的一个声明：
+   * 纵向 → 浏览器滚页面；横向 → 事件留给我们。
+   * 于是我们**不需要**在任何时候 preventDefault 就能收到横向 move，
+   * 而且垂直滚动完全不受影响（"加了手势以后列表滚不动"就是这么避免的）。
+   */
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  transition: transform var(--d-lay) var(--ease-out);
+}
+
+/*
+ * ⚠️ `transform` **只在非 idle 时加**，不要写在 `.fx-swipe-content` 本体上。
+ *
+ * 两个原因，第二个是硬伤：
+ *   ① 性能：260 行的列表里每行一个永久合成层，滚动明显掉帧；
+ *   ② 正确性：**有 `transform` 的祖先会成为 `position: fixed` 后代的包含块**。
+ *      常驻 transform 会让这一行里任何 fixed 元素只铺满行高（还会被
+ *      `overflow: hidden` 裁掉）—— 长按动作面板就这么"消失"过一次。
+ *
+ * idle 时 transform 为 none，打开状态（settling 且 x≠0）自然保留位移。
+ */
+.fx-swipe-content[data-fx-swipe='dragging'],
+.fx-swipe-content[data-fx-swipe='settling'] {
+  transform: translate3d(var(--fx-swipe-x, 0px), 0, 0);
+}
+
+/* 拖动中：关掉过渡，1:1 跟手。只有这时候才提层，避免长列表每行一个合成层 */
+.fx-swipe-content[data-fx-swipe='dragging'] {
+  transition: none;
+  will-change: transform;
+}
+
+.fx-swipe-content[data-fx-swipe='settling'] {
+  transition: transform var(--d-lay) var(--ease-out);
+}
+
+/* ── 三、下拉刷新（E20 / E64）────────────────────────────────────── */
+
+/*
+ * 与上面同理：`transform` 只在真的在拉/回弹时加。
+ *
+ * 这一层包住的是**整页内容**，常驻 transform 的后果比滑动行大得多 ——
+ * 页面里任何 `fixed` 元素（例如计划表底部那条"有未保存的修改"浮动保存条，
+ * `plan-board.tsx` 的 `fixed inset-x-0 bottom-24`）都会改成相对内容盒定位：
+ * 不再贴视口底边，而是跑到整页内容的末尾，而且宽度只剩内容宽。
+ * idle 时 transform 为 none，这些 fixed 元素回到正常行为。
+ */
+.fx-pull-content {
+  transition: none;
+}
+
+.fx-pull-content[data-pull-state='dragging'],
+.fx-pull-content[data-pull-state='settling'] {
+  transform: translate3d(0, var(--fx-pull-y, 0px), 0);
+}
+
+.fx-pull-content[data-pull-state='dragging'] {
+  transition: none;
+}
+
+.fx-pull-content[data-pull-state='settling'] {
+  transition: transform var(--d-lay) var(--ease-out);
+}
+
+/*
+ * 指示器：跟着下拉量走（-44px 表示完全藏到视口上方），
+ * 松手刷新时停在 64px 处转圈。
+ */
+.fx-pull-indicator {
+  transform: translate3d(0, calc(var(--fx-pull-y, 0px) - 44px), 0);
+  opacity: 0;
+  transition:
+    transform var(--d-lay) var(--ease-out),
+    opacity var(--d-quick) var(--ease-out);
+}
+
+.fx-pull-indicator[data-pull='active'] {
+  opacity: 1;
+  transition: opacity var(--d-fast) var(--ease-out);
+}
+
+.fx-pull-arc {
+  transition: stroke-dashoffset var(--d-fast) linear;
+}
+
+@keyframes fx-pull-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fx-pull-spin {
+  animation: fx-pull-spin 900ms linear infinite;
+}
+
+/* ── 四、拖拽排序（E70）────────────────────────────────────────── */
+
+.fx-sortable-item {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 让位：受影响的行滑到新位置。过渡是"滑过去"而不是"跳过去" */
+.fx-sortable-item[data-sortable-shifted] {
+  transform: translate3d(0, var(--fx-shift-y, 0px), 0);
+  transition: transform var(--d-quick) var(--ease-out);
+}
+
+/* 原位占位：方案 E70 原文「源位置留一个 6% α 占位」 */
+.fx-sortable-item[data-sortable-source] {
+  opacity: 0.06;
+  transition: opacity var(--d-fast) var(--ease-out);
+}
+
+/* 跟手的替身：抬起来的观感（阴影升到 e3 + 略收边） */
+[data-sortable-clone] {
+  border-radius: var(--r-md);
+  background: var(--c-card);
+  box-shadow: var(--sh-3);
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* ── 五、页面横滑的方向提示（E76）────────────────────────────────
+ *
+ * 不做内容跟手（理由见 `use-swipe-nav.ts` 文件头：`<main>` 里有玻璃卡，
+ * 给祖先加 transform 有塌玻璃的风险，为 30px 的位移不值）。
+ * 只给边缘一枚箭头 —— 方向感由它承担。
+ */
+
+[data-nav-hint]::after {
+  content: '';
+  position: fixed;
+  top: 50%;
+  right: 8px;
+  z-index: var(--z-sticky);
+  width: 12px;
+  height: 12px;
+  border-top: 2px solid var(--c-ink-3);
+  border-right: 2px solid var(--c-ink-3);
+  border-radius: 1px;
+  transform: translateY(-50%) rotate(45deg);
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity var(--d-fast) var(--ease-out);
+}
+
+[data-nav-hint='prev']::after {
+  right: auto;
+  left: 8px;
+  transform: translateY(-50%) rotate(-135deg);
+}
+
+[data-nav-hint='none']::after {
+  opacity: 0;
+}
+
+/* ── 七、动作面板（E78 + E66）──────────────────────────────────── */
+
+.fx-sheet-veil {
+  background: color-mix(in srgb, #000 28%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.fx-sheet-panel {
+  transform: translate3d(0, var(--fx-sheet-y, 0px), 0);
+  box-shadow: var(--sh-float);
+  will-change: transform;
+}
+
+.fx-sheet-panel[data-sheet-drag='dragging'] {
+  transition: none;
+}
+
+.fx-sheet-panel[data-sheet-drag='settling'] {
+  transition: transform var(--d-lay) var(--ease-out);
+}
+
+/* ── 八、降低动效偏好：全部退化为"瞬时到位"（信息不丢）─────────
+ *
+ * 契约 §3.3 允许 reduced-motion 兜底使用 `!important`；
+ * 这是全站唯一允许的用法。
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-longpress-inner,
+  .fx-swipe-content,
+  .fx-pull-content,
+  .fx-pull-indicator,
+  .fx-sortable-item[data-sortable-shifted],
+  .fx-sheet-panel {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+
+  .fx-pull-spin {
+    animation: none !important;
+  }
+
+  /* 长按抬起在降级模式下仍要能看出"被抬起"，所以阴影与 veil 保留（它们不是动效） */
+}

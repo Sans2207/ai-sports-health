@@ -1,0 +1,26 @@
+{
+  "name": "@ash/device-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "设备桥（本地 sidecar）：小米手环11 实时数据接入（A=BLE 心率广播 / B=authkey+Protobuf 协议）",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "node --env-file=../../.env --watch src/index.ts",
+    "start": "node --env-file=../../.env src/index.ts",
+    "test": "node --env-file=../../.env --test \"src/__tests__/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "decode:capture": "node src/cli/decode-capture.ts",
+    "lint": "echo \"device-bridge: 无 lint 规则\" && exit 0"
+  },
+  "dependencies": {
+    "@ash/band-protocol": "workspace:*",
+    "@stoprocent/noble": "2.8.0",
+    "protobufjs": "^7.4.0",
+    "serialport": "^13.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3"
+  }
+}

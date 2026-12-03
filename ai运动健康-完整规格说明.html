@@ -1,0 +1,2530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运动健康 · AI Sports Health — 完整开发规格说明 v1.4</title>
+<style>
+:root{
+  --c-canvas:#F4F6F8; --c-card:#FFFFFF; --c-ink:#1A2230; --c-ink-2:#4A5568; --c-ink-3:#8A94A6;
+  --c-accent:#2A4C7D; --c-accent-2:#3B82F6; --c-green:#307916; --c-red:#E63946; --c-amber:#CBA328;
+  --c-line:#E3E8EF; --c-code-bg:#F6F8FA; --c-deep:#111826;
+  --r-sm:6px; --r-md:12px; --r-lg:20px;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--c-canvas);color:var(--c-ink);line-height:1.75;font-size:15px}
+.layout{display:flex;max-width:1440px;margin:0 auto}
+/* ---------- 侧边导航 ---------- */
+nav#toc{width:280px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;padding:24px 16px;border-right:1px solid var(--c-line);background:var(--c-card)}
+nav#toc h2{font-size:13px;color:var(--c-ink-3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+nav#toc a{display:block;padding:5px 10px;border-radius:var(--r-sm);color:var(--c-ink-2);text-decoration:none;font-size:13.5px;line-height:1.4}
+nav#toc a:hover{background:#EEF2F7;color:var(--c-accent)}
+nav#toc a.l2{padding-left:26px;font-size:12.5px;color:var(--c-ink-3)}
+nav#toc a.active{background:#E8EFFA;color:var(--c-accent);font-weight:600}
+/* ---------- 正文 ---------- */
+main{flex:1;min-width:0;padding:40px 56px 120px}
+header.doc-hero{background:linear-gradient(135deg,#16233B,#2A4C7D);color:#fff;border-radius:var(--r-lg);padding:40px 44px;margin-bottom:36px}
+header.doc-hero h1{font-size:30px;line-height:1.3;margin-bottom:10px}
+header.doc-hero .meta{opacity:.85;font-size:13.5px}
+header.doc-hero .badges{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+header.doc-hero .badge{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:999px;font-size:12px}
+section{margin-bottom:56px}
+h2{font-size:24px;padding-top:8px;margin-bottom:6px;color:var(--c-ink);border-bottom:2px solid var(--c-accent);padding-bottom:10px}
+h2 .no{color:var(--c-accent-2);margin-right:10px;font-variant-numeric:tabular-nums}
+h3{font-size:18px;margin:32px 0 10px;color:var(--c-ink)}
+h4{font-size:15.5px;margin:22px 0 8px;color:var(--c-ink-2)}
+p{margin:10px 0}
+ul,ol{margin:10px 0 10px 24px}
+li{margin:4px 0}
+strong{color:var(--c-ink)}
+code{font-family:var(--mono);font-size:13px;background:#EDF1F6;padding:1.5px 6px;border-radius:4px;color:#B0345E}
+pre{background:var(--c-deep);color:#D8E1EE;border-radius:var(--r-md);padding:18px 20px;overflow-x:auto;margin:14px 0;font-size:12.8px;line-height:1.65}
+pre code{background:none;color:inherit;padding:0}
+pre .cm{color:#7C8AA0}pre .kw{color:#7FB4FF}pre .st{color:#9CE29C}
+table{width:100%;border-collapse:collapse;margin:14px 0;background:var(--c-card);border-radius:var(--r-md);overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.06);font-size:13.5px}
+th{background:#EEF2F7;text-align:left;padding:9px 12px;font-weight:600;color:var(--c-ink-2);border-bottom:2px solid var(--c-line);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--c-line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+blockquote{border-left:4px solid var(--c-accent-2);background:#EFF5FF;padding:12px 18px;border-radius:0 var(--r-md) var(--r-md) 0;margin:14px 0;color:var(--c-ink-2)}
+blockquote.warn{border-color:var(--c-amber);background:#FDF6E3}
+blockquote.danger{border-color:var(--c-red);background:#FDECEC}
+.callout{border-radius:var(--r-md);padding:14px 18px;margin:14px 0;font-size:14px}
+.callout.impl{background:#EEF9EE;border:1px solid #BFE3BF}
+.callout.impl::before{content:"🛠 实现要点";display:block;font-weight:700;color:var(--c-green);margin-bottom:4px}
+.callout.accept{background:#F0F4FB;border:1px solid #C6D6EE}
+.callout.accept::before{content:"✅ 验收标准";display:block;font-weight:700;color:var(--c-accent);margin-bottom:4px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;margin-right:4px}
+.tag.p0{background:#FDECEC;color:var(--c-red)}.tag.p1{background:#FDF3E0;color:#A66A00}
+.tag.p2{background:#E8F0FE;color:var(--c-accent)}.tag.ok{background:#E4F4E4;color:var(--c-green)}
+.tag.defer{background:#EEE;color:var(--c-ink-3)}
+.anchor{position:relative;top:-16px}
+hr.sep{border:none;border-top:1px dashed var(--c-line);margin:36px 0}
+.toc-inline{background:var(--c-card);border-radius:var(--r-md);padding:18px 22px;margin:16px 0;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+footer{color:var(--c-ink-3);font-size:12.5px;text-align:center;padding:32px 0;border-top:1px solid var(--c-line)}
+@media(max-width:960px){nav#toc{display:none}main{padding:24px 20px 80px}}
+@media print{nav#toc{display:none}main{padding:0}section{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav id="toc">
+<h2>规格说明目录</h2>
+<a href="#s0">0 · 阅读指南与总览</a>
+<a href="#s1">1 · 项目愿景与定位</a>
+<a href="#s2">2 · 需求总览：功能地图</a>
+<a href="#s3">3 · 功能详细规格</a>
+<a class="l2" href="#s3-1">3.1 运动健身</a>
+<a class="l2" href="#s3-2">3.2 身体与代谢</a>
+<a class="l2" href="#s3-3">3.3 饮食与菜谱</a>
+<a class="l2" href="#s3-4">3.4 食材库与营养</a>
+<a class="l2" href="#s3-5">3.5 拍照识别</a>
+<a class="l2" href="#s3-6">3.6 双人协作</a>
+<a class="l2" href="#s3-8">3.8 多端与平台</a>
+<a href="#s4">4 · 开源项目复用评估</a>
+<a href="#s5">5 · 技术选型（定稿）</a>
+<a href="#s6">6 · 系统架构</a>
+<a href="#s7">7 · 数据模型（含完整 Prisma Schema）</a>
+<a href="#s8">8 · AI 能力设计（含工具 Schema 与 API）</a>
+<a href="#s9">9 · MiFitness 数据导入</a>
+<a href="#s10">10 · 部署与运维</a>
+<a href="#s11">11 · 前端设计体系（含令牌数值）</a>
+<a href="#s12">12 · 组件对照速查表</a>
+<a href="#s13">13 · 复用风险与注意事项</a>
+<a href="#s14">14 · 迭代路线图（含阶段验收）</a>
+<a href="#s15">15 · 风险、合规与不合理点清单</a>
+<a href="#s16">16 · 超高级 3D 效果设计指南（暂缓）</a>
+<a href="#s17">17 · 附录（术语 / 路径 / 待确认）</a>
+<a href="#s18">18 · Agent 自测与上线验收（硬门槛）</a>
+<a href="#s19">19 · 华丽版前端与 3D 扩展蓝图（下一目标）</a>
+</nav>
+<main>
+<header class="doc-hero">
+<h1>运动健康 · AI Sports Health<br>完整开发规格说明</h1>
+<div class="meta">版本 <strong>v1.4</strong> ｜ 2026-10-15 ｜ 面向对象：2 人私用（开发者 + 其伴侣）｜ 自托管于阿里云 2C2G / 3Mbps</div>
+<div class="meta" style="margin-top:6px">项目根目录：<code style="background:rgba(255,255,255,.15);color:#fff">D:/baiduwangpandl/personalWork/软件/ai-sports-health/</code></div>
+<div class="badges">
+<span class="badge">需求规格</span><span class="badge">技术选型定稿</span><span class="badge">数据模型</span>
+<span class="badge">AI 设计</span><span class="badge">部署方案</span><span class="badge">前端设计体系</span><span class="badge">3D 指南（暂缓）</span><span class="badge">Agent 自测与上线验收</span>
+</div>
+</header>
+<!-- ==================== 0 阅读指南 ==================== -->
+<section id="s0">
+<h2><span class="no">0</span>阅读指南与总览</h2>
+<p>本文档是<strong>单一事实来源（Single Source of Truth）</strong>：需求、开源复用、技术选型、系统架构、数据模型、AI 设计、部署、前端设计体系、3D 指南全部合并于此。交给 AI 实现时，<strong>以本文档为唯一依据</strong>；文档与现实冲突时以文档为准并回写修订。</p>
+<div class="toc-inline">
+<strong>章节速查：</strong>1 定位 ｜ 2 功能地图 ｜ 3 功能规格 ｜ 4 开源复用 ｜ 5 技术选型 ｜ 6 架构 ｜ 7 数据模型 ｜ 8 AI ｜ 9 数据导入 ｜ 10 部署 ｜ 11 前端体系 ｜ 12 组件对照 ｜ 13 复用风险 ｜ 14 路线图 ｜ 15 风险清单 ｜ 16 3D 指南（暂缓）｜ 17 附录 ｜ <strong>18 Agent 自测与上线验收</strong> ｜ <strong>19 华丽版 3D 扩展蓝图（当前目标）</strong>
+</div>
+<h3>0.1 变更记录</h3>
+<table>
+<tr><th>版本</th><th>要点</th></tr>
+<tr><td><strong>v1.4</strong></td><td><strong>新增第 19 章「华丽版前端与 3D 效果扩展蓝图」</strong>（当前阶段目标）：基于现状盘点（S1–S6 初版已落地）给出页面级华丽升级清单（10 页逐页设计）、新增场景 S7–S12（汇聚开场/PR 庆祝/食材星云/门户视口/3D 人体/AI 光核）、技术选型调整（portal 单点解禁、clearcoat 假玻璃、paper-shaders 入场，流体/SSGI/帧序列维持放弃）、B1–B4 实施批次与每批验收标准、素材许可清单。</td></tr>
+<tr><td><strong>v1.3</strong></td><td><strong>新增第 18 章「Agent 自动化自测与上线验收方案」</strong>：上线前最后一道闸门——5 条铁律（证据驱动/双视口/数据必核/缺陷清零/回归闭环）、种子数据清单（含幂等铁证）、全路由×六状态矩阵、9 大模块 50+ 条点击路径验收用例、性能/UI/安全量化门槛、缺陷分级、上线放行 Hard Gate 九大类、测试报告模板。</td></tr>
+<tr><td><strong>v1.2</strong></td><td>新增第 16 章「超高级 3D 效果设计指南（暂缓实施）」；修正 5 处前后矛盾与失效引用；新增 11.12 前端工程化补充（图片/监控/容错）；同步旧项目实测结论（EffectComposer 与 View 多视口互斥 → 选 View）。HTML 版大幅扩充：完整 Prisma Schema（7.2）、REST API 端点总表（8.7）、AI 工具 zod Schema、设计令牌具体数值（11.2）、P0–P6 阶段验收标准（第 14 章）。</td></tr>
+<tr><td><strong>v1.1</strong></td><td>前端风格定位「高级·企业级·流畅」，第 11 章全面重写；新增 4.12（animata/magicui/motion 复用）；动效引擎定稿 motion + Lenis（不引 GSAP）；3D 主题改「哑铃↔人体」；新增 15.2 不合理点清单；项目目录迁至 <code>软件/ai-sports-health/</code>。</td></tr>
+<tr><td><strong>v1.0</strong></td><td>需求方案与前端复用详解合并为一份；项目名定为「运动健康 / AI Sports Health」。</td></tr>
+<tr><td><strong>v0.2–v0.3</strong></td><td>AGPL 不再构成约束；MiFitness 全量入库 + 幂等去重；服务器定 2C2G/3Mbps；平台定 Android + PC（Capacitor），不做 iOS，后续鸿蒙。</td></tr>
+</table>
+<h3>0.2 已拍板事项（实现时不得推翻）</h3>
+<table>
+<tr><th>决策</th><th>结论</th><th>详见</th></tr>
+<tr><td>技术路线</td><td>TypeScript 单体仓库（pnpm + Turborepo），Next.js 16 + shadcn/ui，fork workout-cool</td><td>第 5 章</td></tr>
+<tr><td>许可</td><td>个人自用不分发，AGPL 不构成约束，四个开源项目代码/数据/设计可自由取用</td><td>4.2</td></tr>
+<tr><td>平台</td><td>Android（Capacitor 壳）+ PC（Web/PWA）；不做 iOS；后续鸿蒙用 WebView 壳</td><td>3.8</td></tr>
+<tr><td>服务器</td><td>阿里云 ECS 2vCPU/2GiB/40GiB ESSD/3Mbps/中国大陆，已开 Swap</td><td>10.1</td></tr>
+<tr><td>大模型</td><td>不硬编码 Key；设置页用户自填，多配置按用途分配</td><td>8.6</td></tr>
+<tr><td>数据导入</td><td>MiFitness CSV 全量入库 + 幂等去重，原始 5 分钟粒度全保留</td><td>第 9 章</td></tr>
+<tr><td>动效引擎</td><td>motion（Framer Motion）+ Lenis；不引 GSAP / @react-spring / framer-motion-3d</td><td>11.5</td></tr>
+<tr><td>前端风格</td><td>高级·企业级·流畅；双表面设计语言</td><td>第 11 章</td></tr>
+<tr><td>3D</td><td>R3F 生态；唯一 Canvas + View 多视口；<strong>放弃 EffectComposer 后期链</strong>（互斥）</td><td>16.4</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 1 定位 ==================== -->
+<section id="s1">
+<h2><span class="no">1</span>项目愿景与定位</h2>
+<h3>1.1 一句话定位</h3>
+<p><strong>一个"AI 原生"的私人健康管家</strong>：把运动、身体数据、饮食、菜谱、食材、经期全部收进一个库，用自然语言（打字或说话）就能查询和操控一切数据。</p>
+<h3>1.2 与现有产品的差异</h3>
+<table>
+<tr><th>维度</th><th>商业 App（Keep / 薄荷 / MyFitnessPal）</th><th>运动健康</th></tr>
+<tr><td>数据归属</td><td>在别人服务器，随时可能停服/改规则</td><td><strong>全部在自己服务器</strong></td></tr>
+<tr><td>跨领域</td><td>运动、饮食、经期分属不同 App</td><td><strong>一个库打通</strong>：吃了什么 ↔ 消耗多少 ↔ 体重怎么变</td></tr>
+<tr><td>交互</td><td>层层点按填表</td><td><strong>对话式</strong>："我中午吃了碗牛肉面" → 自动记账</td></tr>
+<tr><td>食材/菜谱</td><td>只能选平台库</td><td><strong>自有食材库</strong>，越用越准</td></tr>
+<tr><td>定制</td><td>不能改</td><td>想加什么加什么（含 3D 特效）</td></tr>
+<tr><td>双人</td><td>各自为战</td><td><strong>情侣共享 + 互动</strong>（点菜、经期、PK）</td></tr>
+</table>
+<h3>1.3 目标用户</h3>
+<ul>
+<li><strong>主用户（开发者）</strong>：健身/运动记录重度使用者，关心训练数据、热量缺口、营养配比。</li>
+<li><strong>次用户（伴侣）</strong>：关心经期记录、点菜、饮食搭配；对"填表"容忍度低，需要 AI 语音/拍照这类低摩擦入口。</li>
+</ul>
+<h3>1.4 设计原则（5 条，贯穿全文）</h3>
+<ol>
+<li><strong>AI 优先</strong>：每个数据录入入口，都要有"说一句话"或"拍一张照"的替代方案。</li>
+<li><strong>低摩擦优先</strong>：手动表单是兜底，不是主路径。</li>
+<li><strong>数据可带走</strong>：全量导出 JSON/CSV，随时迁移，不锁定。</li>
+<li><strong>渐进增强</strong>：MVP 先把数据打通，炫酷效果（3D/特效）作为独立增强层，不阻塞核心。</li>
+<li><strong>复用优先</strong>：能用现成开源的就别重写（第 4 章）。</li>
+</ol>
+</section>
+<hr class="sep">
+<!-- ==================== 2 功能地图 ==================== -->
+<section id="s2">
+<h2><span class="no">2</span>需求总览：功能地图</h2>
+<pre><code>运动健康（AI Sports Health）
+├── A. 运动健身
+│   ├── A1 运动记录（手动 / 导入 / 设备同步）          <span class="cm"># P0</span>
+│   ├── A2 力量训练细分（动作·组·次·重量·RIR）          <span class="cm"># P1</span>
+│   ├── A3 训练计划与递进                              <span class="cm"># P1</span>
+│   ├── A4 个人纪录 PR 与力量曲线                      <span class="cm"># P1</span>
+│   ├── A5 恢复与疲劳管理（ACWR 训练负荷）             <span class="cm"># P1</span>
+│   ├── A6 路线地图与轨迹（GPX / 热力图）              <span class="cm"># P2</span>
+│   └── A7 装备里程（跑鞋/器械）                       <span class="cm"># P2</span>
+├── B. 身体与代谢
+│   ├── B1 个人档案（身高/体重/年龄/性别/体脂/活动量） <span class="cm"># P0</span>
+│   ├── B2 BMR / TDEE / 热量目标计算                   <span class="cm"># P0</span>
+│   ├── B3 体重·体脂·围度曲线                          <span class="cm"># P1</span>
+│   ├── B4 睡眠/步数/静息心率/血氧/压力                <span class="cm"># P1（随导入）</span>
+│   └── B5 热量缺口 ↔ 体重变化回归分析                 <span class="cm"># P2</span>
+├── C. 饮食与菜谱
+│   ├── C1 菜谱库（CRUD/分类/标签/图片）               <span class="cm"># P2</span>
+│   ├── C2 网页菜谱一键抓取                            <span class="cm"># P2</span>
+│   ├── C3 菜谱营养计算（每份/每 100g）                <span class="cm"># P2</span>
+│   ├── C4 备餐计划（Meal Plan）                       <span class="cm"># P2</span>
+│   ├── C5 饮食日志（早/午/晚/加餐）                   <span class="cm"># P2</span>
+│   ├── C6 购物清单                                    <span class="cm"># P2</span>
+│   ├── C7 冰箱库存与保质期                            <span class="cm"># P3</span>
+│   └── C8 饮水记录                                    <span class="cm"># P2</span>
+├── D. 食材库与营养
+│   ├── D1 自有食材库（营养值/别名/单位换算）          <span class="cm"># P2</span>
+│   ├── D2 条码扫描（Open Food Facts）                 <span class="cm"># P3</span>
+│   ├── D3 批量导入（USDA/OFF/中国食物成分表）         <span class="cm"># P2</span>
+│   └── D4 食材 → 菜谱推荐（清库存）                   <span class="cm"># P3</span>
+├── E. 拍照识别与 AI 估算                              <span class="cm"># P3</span>
+├── F. 双人协作（家庭组/点菜/经期/互动/可见性）        <span class="cm"># P4</span>
+├── G. AI 助手（对话/语音/工具调用/RAG/生成/记忆）     <span class="cm"># P3</span>
+├── H. 多端与平台（PWA / Capacitor Android / 鸿蒙后续）<span class="cm"># P5</span>
+└── I. 增强层（3D / 动效 / AR）                        <span class="cm"># P6，暂缓，见第 16 章</span></code></pre>
+<div class="callout impl">优先级标签：<span class="tag p0">P0 地基</span><span class="tag p1">P1 运动+档案</span><span class="tag p1">P2 饮食+菜谱</span><span class="tag p2">P3 AI</span><span class="tag p2">P4 双人</span><span class="tag p2">P5 移动端</span><span class="tag defer">P6 增强层</span>。每阶段结束都是可用的产品（见第 14 章）。</div>
+</section>
+<hr class="sep">
+<!-- ==================== 3 功能规格 ==================== -->
+<section id="s3">
+<h2><span class="no">3</span>功能详细规格</h2>
+
+<h3 id="s3-1">3.1 运动健身</h3>
+<h4>A1 运动记录</h4>
+<table>
+<tr><th>路径</th><th>说明</th><th>优先级</th></tr>
+<tr><td>手动录入</td><td>选类型 → 填时长/距离/心率/卡路里 → 保存</td><td><span class="tag p0">P0</span></td></tr>
+<tr><td>文件导入</td><td>GPX / TCX / KML / KMZ / FIT + 小米 MiFitness CSV</td><td><span class="tag p0">P0</span></td></tr>
+<tr><td>设备/平台同步</td><td>Apple Health、Google Fit、华为运动健康、Strava（预留适配器）</td><td><span class="tag p2">P2</span></td></tr>
+</table>
+<p><strong>运动类型</strong>（首批）：力量训练、爬楼机、跳绳、户外跑、跑步机、骑行、游泳、混合有氧、HIIT、瑜伽、拉伸、球类、徒步、划船机、椭圆机、动感单车……支持<strong>自定义类型</strong>（名称 + 图标 + 是否计距离/计心率）。</p>
+<p><strong>每条记录的标准字段</strong>（参考 FitTrackee Workout 模型，四项目中最全）：</p>
+<pre><code>时长 / 有效时长 / 暂停时长
+距离(km)  平均配速 / 最佳配速  平均速度 / 最大速度
+平均心率 / 最大心率 / 最小心率
+心率区间分布：热身 / 燃脂 / 有氧 / 无氧 / 极限（各时长，存 JSONB）
+卡路里（主动消耗 / 总消耗）
+训练效果 train_effect、有氧效果、无氧效果
+训练负荷 train_load、恢复时间
+步频 cadence、功率 power、爬升 elevation、海拔
+开始 / 结束时间、时区（⚠️ 见 9.4 时区换算规则）
+天气（可选，按坐标+时间反查）
+备注、标签、图片</code></pre>
+<h4>A2 力量训练细分</h4>
+<pre><code>WorkoutSession
+└── ExerciseEntry（动作 + 顺序 + 备注）
+    └── WorkoutSet（第N组 · 重量kg · 次数 · RIR · 休息秒数 · 是否热身组）</code></pre>
+<ul>
+<li>支持<strong>从模板/上次记录一键复制</strong>，只改重量次数（最高频操作）。</li>
+<li>支持<strong>超级组 / 递减组 / 力竭组</strong>标记（Set 上加 <code>set_type</code> 枚举）。</li>
+<li>自动计算<strong>单次训练容量 volume = Σ(重量 × 次数)</strong>。</li>
+</ul>
+<h4>A3 训练计划与递进</h4>
+<ul>
+<li><strong>计划模板</strong>：周计划（周一推/周二拉/周三腿…），支持周期化（增肌期/减脂期/力竭期）。</li>
+<li><strong>自动递进</strong>：上次完成 → 本次建议（重量 +2.5kg 或 次数 +1），参考 wger 的 <code>WeightConfig/RepetitionsConfig/RiRConfig</code>。</li>
+<li><strong>日历投影</strong>：计划铺到日历，标记"已完成/已跳过/待完成"。</li>
+<li><strong>AI 生成计划</strong>（P2）：目标 + 每周天数 + 器械条件 → 生成草案。</li>
+</ul>
+<h4>A4 个人纪录 PR 与力量曲线</h4>
+<ul>
+<li>自动追踪：最大重量（各动作）、<strong>1RM 估算</strong>（Brzycki：<code>w × 36/(37−r)</code>；Epley：<code>w × (1 + r/30)</code>）、最快配速、最长距离、最大训练容量。</li>
+<li>力量曲线：选定动作看 1RM 随时间变化（recharts 折线）。</li>
+<li>破纪录时庆祝动效 + 推送（增强层，magicui <code>confetti</code>）。</li>
+</ul>
+<h4>A5 恢复与疲劳管理</h4>
+<ul>
+<li><strong>ACWR</strong>：近 7 天负荷 / 近 28 天负荷，超出 0.8–1.3 区间提示"受伤风险"。</li>
+<li>结合静息心率、睡眠、HRV（若有）给出"今日建议强度"。</li>
+<li>恢复时间倒计时（MiFitness <code>recover_time</code>，单位：小时）。</li>
+</ul>
+<h4>A6 路线地图与轨迹</h4>
+<ul>
+<li>导入 GPX 后 Leaflet 绘制轨迹：配速分段配色、海拔剖面图。</li>
+<li><strong>全局热力图</strong>：所有跑步轨迹叠加（Leaflet + heatmap.js 思路）。</li>
+<li>超 3000 个轨迹点时先弹确认再渲染（FitTrackee 现成交互）。</li>
+</ul>
+<h4>A7 装备里程</h4>
+<ul><li>登记跑鞋/自行车 → 记录关联装备 → 累计里程 → 到阈值提醒更换。</li></ul>
+
+<h3 id="s3-2">3.2 身体与代谢</h3>
+<h4>B1 个人档案</h4>
+<pre><code>身高cm · 出生日期(算年龄) · 性别 · 当前体重 · 体脂率(可选)
+活动水平（久坐1.2/轻度1.375/中度1.55/高度1.725/极高1.9）
+目标：减脂 / 维持 / 增肌 → 目标体重、目标周期
+单位偏好（kg/lb、cm/in、kcal/kJ）</code></pre>
+<h4>B2 BMR / TDEE / 热量目标（公式必须按此实现）</h4>
+<ul>
+<li><strong>BMR（Mifflin-St Jeor）</strong>：男 <code>10×kg + 6.25×cm − 5×age + 5</code>；女 <code>10×kg + 6.25×cm − 5×age − 161</code>。有体脂率时用 <strong>Katch-McArdle</strong>：<code>370 + 21.6 × 瘦体重kg</code>。</li>
+<li><strong>TDEE</strong> = BMR × 活动系数 + 运动净消耗。</li>
+<li><strong>每日目标热量</strong> = TDEE ± 缺口（减脂 −15%~20%，增肌 +10%~15%）。</li>
+<li><strong>宏量目标</strong>：蛋白质减脂 1.6–2.2 g/kg、增肌 1.6–2.0 g/kg；脂肪 20–30% 热量；碳水为剩余。</li>
+</ul>
+<div class="callout impl">该计算结果实时展示，并作为饮食日志的"今日剩余额度"。workout-cool 的卡路里计算器（含 5 种公式）可直接整目录拷贝（4.7.2 #1）。</div>
+<h4>B3 体重·体脂·围度曲线</h4>
+<ul><li>多指标时间序列，7/30/90/365 天切换 + 移动平均；围度：胸/腰/臀/臂/腿，可自定义部位。</li></ul>
+<h4>B4 生理指标</h4>
+<ul><li>步数、睡眠（时长+分期）、静息心率、心率、血氧 SpO₂、压力、PAI、久坐/站立——来自 MiFitness 导入（第 9 章），可手动补录。</li></ul>
+<h4>B5 热量缺口回归分析（差异化功能）</h4>
+<ul>
+<li>图表：每日热量缺口 vs 体重变化散点 + 拟合线。</li>
+<li>输出示例："按你最近 30 天数据，日均缺口 420 kcal，实际周均掉秤 0.35kg，与理论值偏差 8%"。</li>
+<li>实现：最小二乘线性回归，理论值按 7700 kcal ≈ 1kg 脂肪。</li>
+</ul>
+
+<h3 id="s3-3">3.3 饮食与菜谱</h3>
+<h4>C1 菜谱库（字段）</h4>
+<pre><code>名称 · 别名 · 封面图 · 多图
+份数(servings) · 准备时间 · 烹饪时间 · 总时间
+难度 · 菜系 · 口味标签（辣/清淡/甜）
+分类(Category) · 标签(Tag) · 厨具(Tool)
+食材清单：数量 + 单位 + 食材 + 备注 + 原文
+步骤：序号 + 文字 + 图片/视频（可选）
+营养：总热量 + 每份热量 + 蛋白/脂肪/碳水/纤维/糖/钠/胆固醇
+评分 · 是否收藏 · 想做清单
+来源：手写 / 抓取URL / 拍照</code></pre>
+<h4>C2 网页菜谱一键抓取（降级链，顺序不可换）</h4>
+<ol>
+<li>输入 URL → 服务端抓取 HTML（httpx，带浏览器指纹伪装防反爬）。</li>
+<li><strong>优先解析 schema.org JSON-LD</strong>（<code>@type: Recipe</code>）——覆盖 80%+ 菜谱站。</li>
+<li>失败 → OpenGraph / 微数据（extruct）。</li>
+<li>再失败 → <strong>AI 兜底</strong>：正文喂给大模型抽取结构化 JSON。</li>
+<li>食材文本自动拆解为「数量/单位/食材名/备注」。</li>
+<li>图片下载本地化（避免外链失效）。</li>
+</ol>
+<div class="callout impl">整条链在 Python sidecar 实现（4.5 🐍），直接搬 Mealie 的 <code>services/scraper</code> 与 <code>services/parser_services</code>，TS 主应用内网 HTTP 调用。</div>
+<h4>C3 菜谱营养计算</h4>
+<ul>
+<li>每份营养 = Σ(食材营养 × 用量) ÷ 份数。</li>
+<li>食材匹配自有库：精确名 → 别名 → 模糊（pg_trgm）→ 手动指定；匹配不上标黄提示补录。</li>
+<li>单位换算表存 <code>food_unit_conversion</code>（1 碗/1 勺/1 个 → 克），可自定义。</li>
+</ul>
+<h4>C4 备餐计划</h4>
+<ul><li>日历视图拖拽菜谱到"某天某餐"；一键生成本周购物清单（汇总用量、合并同类项）。</li></ul>
+<h4>C5 饮食日志</h4>
+<ul>
+<li>三种录入：选菜谱 / 选食材(按克) / AI 语音·拍照。</li>
+<li>按餐次分组，实时显示"今日摄入 vs 目标"进度环（animata <code>ring-chart</code>）。</li>
+<li>支持快捷复制（"和昨天一样"）。</li>
+</ul>
+<h4>C6 购物清单</h4>
+<ul>
+<li>来源：菜谱 / 手动 / 库存不足提醒。</li>
+<li>按超市货架分类排序（蔬果/肉蛋/乳制品/调味/冷冻/日用品）。</li>
+<li>勾选、双人实时同步（一人买了另一人自动打勾——SSE 或轮询）。</li>
+</ul>
+<h4>C7 冰箱库存与保质期（P3）</h4>
+<ul><li>记录"有什么、多少、何时过期"；临期提醒 → 推荐能做的菜；做菜后可选自动扣减库存。</li></ul>
+<h4>C8 饮水记录</h4>
+<ul><li>一键 +200ml / 自定义；目标可设；进度环展示（animata <code>water-tracker</code> 成品组件直接复用）。</li></ul>
+
+<h3 id="s3-4">3.4 食材库与营养</h3>
+<h4>D1 自有食材库（字段，参考 wger Ingredient）</h4>
+<pre><code>名称 · 别名(多个) · 分类 · 品牌 · 条码
+营养值（每 100g）：能量kcal · 蛋白质 · 脂肪(含饱和) · 碳水(含糖) · 纤维 · 钠 · 胆固醇
+是否素食/纯素 · Nutri-Score（可选）
+常用份量换算：1 个鸡蛋 ≈ 50g、1 碗米饭 ≈ 150g
+来源（手录 / USDA / OFF / 中国食物成分表）</code></pre>
+<h4>D2 条码扫描（P3）</h4>
+<ul><li>摄像头扫码 → Open Food Facts API → 自动填充营养 → 存自有库。</li></ul>
+<h4>D3 批量导入</h4>
+<table>
+<tr><th>数据源</th><th>内容</th><th>许可</th><th>备注</th></tr>
+<tr><td>USDA FoodData Central</td><td>美国食物营养库，极全</td><td>公有领域</td><td>可整库导入，英文</td></tr>
+<tr><td>Open Food Facts</td><td>全球包装食品 + 条码</td><td>ODbL</td><td>有中文商品</td></tr>
+<tr><td>中国食物成分表（第6版）</td><td>中式食材最准</td><td>需购买/授权</td><td><strong>手动录入高频食材</strong>，几十个就够用</td></tr>
+<tr><td>自建</td><td>常吃的菜/食材</td><td>—</td><td>长期最有价值</td></tr>
+</table>
+<blockquote>策略：<strong>USDA/OFF 打底 + 手工精修高频食材</strong>。日常食材一两百种，手工维护完全可行且最准。</blockquote>
+<h4>D4 食材 → 菜谱推荐</h4>
+<ul><li>"我有鸡胸肉、西兰花、鸡蛋" → 推荐 3 道菜 → 一键生成菜谱；优先消耗临期食材。</li></ul>
+
+<h3 id="s3-5">3.5 拍照识别与 AI 营养估算</h3>
+<pre><code>拍照
+  ↓ ① 菜品识别（多模态大模型）→ 菜名候选 + 置信度 + 大致份量
+  ↓ ② 匹配自有食材库
+  ↓    命中 → 用库里的营养值
+  ↓    未命中 → ③ 联网检索（OFF / USDA / 搜索）
+  ↓              未命中 → ④ AI 估算，标记"AI估算，待确认"
+  ↓ ⑤ 份量估算（多轮）：首选容器/参照物；进阶 AI 图像估克重给区间
+  ↓ ⑥ 结果卡片：菜名 + 克重 + 热量 + 三大营养素（可修正 → 回写食材库）
+  ↓ ⑦ 一键记入饮食日志</code></pre>
+<ul>
+<li><strong>食材库优先</strong>，AI 只做兜底——保证长期准确性。</li>
+<li><strong>允许不精确</strong>："约 520 kcal（±15%）"比假装精确更有用。</li>
+<li><strong>闭环学习</strong>：每次人工修正回写食材库。</li>
+<li>支持一餐多菜（拍餐桌照识别多个菜）。</li>
+<li>交互原型照搬 Mealie <code>RecipeParseDialog</code> 四步状态机（LOADING → INFO → PARSE → REVIEW），把"食材文本解析"换成"图片识别结果"（4.9.7）。</li>
+</ul>
+
+<h3 id="s3-6">3.6 双人协作与伴侣模块</h3>
+<h4>F1 家庭组与权限</h4>
+<ul><li>简化为<strong>两人一户</strong>（参考 Mealie <code>Group → Household → User</code>）。数据默认私有可标记共享；菜谱/食材库/购物清单默认共享；运动/身体数据默认私有（可单独开放）。</li></ul>
+<h4>F2 点菜（核心互动）</h4>
+<pre><code>[她] 点菜 ──→ 待接单 ──→ [你] 接单 ──→ 已接单/制作中 ──→ 已完成 ──→ 她评价
+                │                          │
+                └── 她可取消               └── 关联购物清单 / 自动扣库存</code></pre>
+<ul>
+<li>她从菜谱库点菜，或用一句话描述（AI 帮忙找/生成菜谱）。</li>
+<li>你收到推送，一键"接单"或"改天"；完成后可评价、留言。</li>
+<li>统计："本月你为她做了 12 道菜"。</li>
+</ul>
+<h4>F3 经期记录与预测</h4>
+<ul>
+<li>记录：经期开始/结束、流量、症状（腹痛/头痛/情绪）、体温（可选）。</li>
+<li>预测：基于历史周期长度预测下次经期、易孕期、排卵日。</li>
+<li>提醒：经期前 2 天推送。</li>
+<li>与训练联动：黄体期/经期给出"建议降低强度"提示；与饮食联动：经前期食欲波动可标记。</li>
+</ul>
+<blockquote class="warn">医疗免责：所有预测均为参考，不做医疗建议，App 内需明确声明。</blockquote>
+<h4>F4 情侣互动</h4>
+<ul><li>连续打卡 streak 对比、周运动量 PK 榜、互相留言/点赞、共同目标（"本月一起运动 20 次"）。</li></ul>
+<h4>F5 数据可见性</h4>
+<ul><li>每个模块独立开关：私有 / 仅对方可见 / 共享可编辑。</li></ul>
+
+<h3>3.7 AI 助手</h3>
+<p>详见第 8 章。示例指令："帮我记一下今天跑了 5 公里，配速 5 分 30"／"我午饭吃了番茄炒蛋和一碗米饭"／"这周我练了几次？总共多少容量？"／"我今天蛋白质够了吗？"／"冰箱里还有鸡胸肉和西兰花，晚上吃什么？"／"把明天晚餐换成清淡点的"／"生成上周的健康周报"。</p>
+
+<h3 id="s3-8">3.8 多端与平台</h3>
+<table>
+<tr><th>端</th><th>方案</th><th>说明</th></tr>
+<tr><td><strong>PC</strong></td><td>Web（浏览器 + PWA 安装到桌面）</td><td>主战场</td></tr>
+<tr><td><strong>Android</strong></td><td><strong>Capacitor 打包 APK</strong></td><td>一套 UI 两端复用；可调原生能力（相机/推送/文件/扫码）</td></tr>
+<tr><td><strong>鸿蒙（后续）</strong></td><td>WebView 壳（ArkTS + Web 组件）</td><td>改造成本低</td></tr>
+<tr><td><del>iOS</del></td><td>不做</td><td>省 $99/年开发者账号与审核</td></tr>
+<tr><td>离线</td><td>Service Worker 缓存 + IndexedDB 写队列</td><td>断网可记录，联网自动同步</td></tr>
+<tr><td>通知</td><td>Web Push（Android 走 FCM）</td><td>训练/经期/喝水/点菜提醒</td></tr>
+<tr><td>小组件</td><td>Android 桌面小组件（后期可选）</td><td>今日热量环、步数、下次训练</td></tr>
+</table>
+<blockquote><strong>为什么不用 Expo（React Native）</strong>：Expo 不支持鸿蒙，且要维护第二套 UI。Capacitor 只需一套 Web UI，Android 和鸿蒙都是"套壳"。</blockquote>
+
+<h3>3.9 增强层（暂缓，入口清单）</h3>
+<table>
+<tr><th>功能</th><th>技术</th><th>说明</th></tr>
+<tr><td>3D 配重哑铃主卡</td><td>React Three Fiber</td><td>片数 = 今日热量完成度，未达成片为幽灵（16.2 S1）</td></tr>
+<tr><td>3D 食材拆解</td><td>R3F + Outlines/Segments/Html</td><td>缺失项线框幽灵（16.2 S2）</td></tr>
+<tr><td>3D 身体/肌肉热力</td><td>R3F；2D 降级用 wger 肌肉 SVG</td><td>16.2 S4</td></tr>
+<tr><td>动效/微交互</td><td>motion + Lenis</td><td>组件来自 animata / magicui（4.12）</td></tr>
+<tr><td>滚动叙事</td><td>Lenis + rail 滚动轴</td><td>全站唯一滚动进度对象</td></tr>
+<tr><td>AR 份量测量</td><td>WebXR</td><td>远期</td></tr>
+<tr><td>音效</td><td>Howler.js</td><td>打卡音、完成音</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 4 开源复用 ==================== -->
+<section id="s4">
+<h2><span class="no">4</span>开源项目复用评估</h2>
+<h3>4.1 四个项目横向对比</h3>
+<table>
+<tr><th>项目</th><th>技术栈</th><th>许可证</th><th>对本项目最有价值的部分</th></tr>
+<tr><td><strong>workout-cool</strong></td><td>Next.js 16 + React 19 + Prisma + PostgreSQL + shadcn/ui + better-auth + recharts</td><td>MIT ✅</td><td><strong>整站 fork 当底座</strong>：UI 组件、zh-CN 语言包、动作库 schema、图表、认证</td></tr>
+<tr><td><strong>wger</strong></td><td>Django 6 + DRF + PostgreSQL</td><td>AGPL-3.0 ✅</td><td><strong>动作库数据</strong>（872 动作/2035 翻译）、训练递进算法、食材营养模型、BMR/TDEE 算法</td></tr>
+<tr><td><strong>FitTrackee</strong></td><td>Flask + PostGIS + Vue 3 + Leaflet + Chart.js</td><td>AGPL-3.0 ✅</td><td><strong>运动记录字段模型</strong>（最全）、GPX/TCX/KML/FIT 解析管线、地图与图表组件</td></tr>
+<tr><td><strong>Mealie</strong></td><td>FastAPI + SQLAlchemy + Nuxt 4 + Vuetify</td><td>AGPL-3.0 ✅</td><td><strong>菜谱抓取策略链</strong>、<strong>食材 NLP 解析</strong>、Recipe/Ingredient/Unit 建模</td></tr>
+</table>
+<h3>4.2 许可证：本项目不做约束</h3>
+<blockquote>个人练手项目，不对外分发、不商用，<strong>AGPL 传染条款不适用</strong>。四个项目的代码、数据、设计都可自由取用。唯一提醒：若将来开源或公开部署，AGPL 衍生部分需保留声明并开源——到时再处理。</blockquote>
+<h3>4.3 复用三档与总原则</h3>
+<table>
+<tr><th>档位</th><th>标记</th><th>含义</th><th>工作量</th></tr>
+<tr><td>直接拷贝</td><td>🟢</td><td>技术栈相同，拷过来改文案/接口即用</td><td>分钟级</td></tr>
+<tr><td>移植重写</td><td>🟡</td><td>逻辑可用但框架不同（Vue→React）；纯函数与类型可原样搬</td><td>小时级</td></tr>
+<tr><td>参考设计</td><td>🔵</td><td>只借鉴交互与数据结构，自己实现</td><td>看情况</td></tr>
+</table>
+<ol>
+<li><strong>同栈优先</strong>：workout-cool 与目标栈完全一致，是唯一可整站 fork 的底座。</li>
+<li><strong>Vue 项目搬"逻辑"不搬"视图"</strong>：FitTrackee/Mealie 的 <code>utils/</code>、<code>composables/</code>、<code>types/</code> 是纯 TS，100% 原样搬运，价值极高成本极低。</li>
+<li><strong>wger 的价值是数据不是代码</strong>：872 动作 + 34 张肌肉 SVG + 字典表是开箱即用的内容层。</li>
+</ol>
+<pre><code>workout-cool  ████████████████████  🟢 底座与 UI（70% 前端代码来自这里）
+FitTrackee    ████████              🟡 运动模块组件 + 工具函数 + 图标
+Mealie        ████████████          🟡 饮食模块组件（菜谱/食材/营养/清单）
+wger          ██████                🔵 数据与交互范式</code></pre>
+
+<h3>4.4 技术栈映射总表（移植对照）</h3>
+<table>
+<tr><th>能力</th><th>来源</th><th>原技术</th><th>本项目</th><th>处理</th></tr>
+<tr><td>UI 组件库</td><td>workout-cool</td><td>shadcn/ui + Radix</td><td>同</td><td>🟢 直接拷贝</td></tr>
+<tr><td>UI 组件库</td><td>Mealie</td><td>Vuetify 3</td><td>shadcn/ui</td><td>🟡 逐组件替换（第 12 章）</td></tr>
+<tr><td>样式</td><td>workout-cool</td><td>Tailwind 3.4 + daisyUI</td><td>Tailwind 3.4</td><td>🟢 拷贝，<strong>建议移除 daisyUI</strong></td></tr>
+<tr><td>图表</td><td>workout-cool</td><td>recharts 3</td><td>recharts 3</td><td>🟢 直接拷贝</td></tr>
+<tr><td>图表</td><td>FitTrackee</td><td>Chart.js 4 + vue-chartjs</td><td>react-chartjs-2</td><td>🟡 <strong>Chart.js 插件对象可原样复用</strong></td></tr>
+<tr><td>地图</td><td>FitTrackee</td><td>Leaflet + vue-leaflet</td><td>react-leaflet</td><td>🟡 API 一一对应</td></tr>
+<tr><td>拖拽排序</td><td>Mealie</td><td>vue-draggable-plus</td><td>dnd-kit</td><td>🟡 重写</td></tr>
+<tr><td>状态管理</td><td>FitTrackee/Mealie</td><td>Vuex / composables</td><td>Zustand + TanStack Query</td><td>🟡 重写（模块划分照搬）</td></tr>
+<tr><td>表单</td><td>workout-cool</td><td>react-hook-form + zod</td><td>同</td><td>🟢 直接拷贝</td></tr>
+<tr><td>i18n</td><td>workout-cool</td><td>next-international</td><td>同</td><td>🟢 直接拷贝；Mealie/FitTrackee 的 JSON 当词条源</td></tr>
+<tr><td>主题</td><td>FitTrackee</td><td>SCSS CSS 变量</td><td>next-themes + CSS 变量</td><td>🟢 变量直接搬</td></tr>
+<tr><td>图标</td><td>FitTrackee</td><td>29 运动 SVG（内联 .vue）</td><td>React 组件</td><td>🟡 抽 <code>&lt;svg&gt;</code> 转 JSX</td></tr>
+<tr><td>日历</td><td>Mealie</td><td>v-date-picker</td><td>react-day-picker</td><td>🟡 重写</td></tr>
+<tr><td>日期处理</td><td>FitTrackee</td><td>date-fns 4</td><td>date-fns 4</td><td>🟢 直接拷贝</td></tr>
+<tr><td>单位换算</td><td>FitTrackee/Mealie</td><td>自研 utils</td><td>同</td><td>🟢 直接拷贝</td></tr>
+<tr><td>认证</td><td>workout-cool</td><td>better-auth</td><td>better-auth</td><td>🟢 直接拷贝</td></tr>
+<tr><td>打包 App</td><td>—</td><td>—</td><td>Capacitor</td><td>新增（5.3）</td></tr>
+</table>
+
+<h3>4.5 可复用清单（精确到模块）</h3>
+<h4>① 代码直接复用</h4>
+<table>
+<tr><th>来源</th><th>模块</th><th>用途</th></tr>
+<tr><td>workout-cool</td><td><code>src/components/ui/*</code>（shadcn 全套）</td><td><strong>UI 基座，整站 fork</strong></td></tr>
+<tr><td>workout-cool</td><td><code>locales/zh-CN.ts</code></td><td>中文文案</td></tr>
+<tr><td>workout-cool</td><td><code>features/workout-builder/ui/exercise-card.tsx</code> 等</td><td>动作卡片、肌肉/器械筛选器</td></tr>
+<tr><td>workout-cool</td><td><code>features/statistics/components/*</code>（recharts）</td><td>1RM / 容量 / 体重曲线</td></tr>
+<tr><td>workout-cool</td><td><code>prisma/schema.prisma</code></td><td>数据库 schema 起点</td></tr>
+<tr><td>workout-cool</td><td>better-auth 集成</td><td>认证</td></tr>
+<tr><td>workout-cool</td><td><code>scripts/import-exercises-with-attributes.ts</code></td><td>动作 CSV 导入器</td></tr>
+<tr><td>wger</td><td><code>wger/manager/models/slot_entry.py</code></td><td><strong>训练递进算法</strong>（重量/次数/RIR/休息/组数），移植到 TS</td></tr>
+<tr><td>wger</td><td><code>wger/core/models/profile.py</code></td><td><strong>BMR / TDEE / BMI 计算</strong>，公式直接移植</td></tr>
+<tr><td>wger</td><td><code>wger/nutrition/models/ingredient.py</code></td><td>食材营养模型字段设计</td></tr>
+<tr><td>wger</td><td><code>wger/measurements/models/measurement.py</code></td><td>身体测量模型</td></tr>
+<tr><td>FitTrackee</td><td><code>fittrackee/workouts/models.py</code></td><td><strong>Workout 字段模型</strong>（最全）</td></tr>
+<tr><td>FitTrackee</td><td>GPX/TCX/KML/FIT 解析模块</td><td>文件导入管线（Python 侧直接跑原代码）</td></tr>
+<tr><td>Mealie</td><td><code>services/scraper/scraper_strategies.py</code></td><td><strong>菜谱抓取降级链</strong>，sidecar 直接跑</td></tr>
+<tr><td>Mealie</td><td><code>services/parser_services/*</code></td><td><strong>食材 NLP 解析</strong>，sidecar 直接跑</td></tr>
+<tr><td>Mealie</td><td><code>services/scraper/cleaner.py</code></td><td>抓取结果清洗</td></tr>
+<tr><td>Mealie</td><td><code>db/models/recipe/*</code></td><td>Recipe / Ingredient / Unit 建模</td></tr>
+</table>
+<p><strong>直接依赖的第三方库</strong>：<code>recipe-scrapers</code>（MIT）、<code>ingredient-parser-nlp</code>、<code>extruct</code>、<code>gpxpy</code>、<code>fitparse</code>、<code>pint</code>、<code>leaflet</code>/<code>react-leaflet</code>、<code>recharts</code>。</p>
+<h4>② 数据直接导入</h4>
+<table>
+<tr><th>来源</th><th>数据</th><th>用途</th></tr>
+<tr><td>wger</td><td><code>exercise-base-data.json</code>（872 动作）</td><td>灌入自有动作库</td></tr>
+<tr><td>wger</td><td><code>translations.json</code>（2035 翻译，含中文）</td><td>动作名称/描述</td></tr>
+<tr><td>wger</td><td>muscles / equipment / category fixtures</td><td>基础字典</td></tr>
+<tr><td>USDA FDC</td><td>食物营养全库</td><td>食材库打底（公有领域）</td></tr>
+<tr><td>Open Food Facts</td><td>包装食品 + 条码</td><td>条码扫描（ODbL）</td></tr>
+</table>
+<h4>③ 设计借鉴</h4>
+<table>
+<tr><th>来源</th><th>借鉴内容</th></tr>
+<tr><td>FitTrackee</td><td>三级数据可见性、PR 体系、地图/热力图交互、日历视图</td></tr>
+<tr><td>Mealie</td><td>Group→Household→User 权限模型、分享令牌</td></tr>
+<tr><td>wger</td><td>训练计划日历投影、训练容量统计、OFF 导入流程、变更历史+diff+回滚范式</td></tr>
+<tr><td>Grocy（未下载）</td><td>库存/保质期/购物清单设计</td></tr>
+</table>
+<h4>🐍 Python Sidecar（推荐架构）</h4>
+<pre><code>services/recipe-parser/   (FastAPI)
+  ├── /scrape      → recipe-scrapers 解析 URL
+  ├── /parse       → ingredient-parser-nlp 拆解食材文本
+  ├── /nutrition   → USDA / OFF 查询
+  └── /import      → 批量数据导入（MiFitness / 动作库 / 食材库）</code></pre>
+<ul>
+<li>直接复用 <code>recipe-scrapers</code> 与 Mealie 解析模块，不用自写解析器；AGPL 无约束，<strong>可直接把 Mealie 的 <code>services/scraper</code> 与 <code>services/parser_services</code> 搬来跑</strong>。</li>
+<li>主应用（TS）内网 HTTP 调用；2C2G 下按需启停（<code>docker compose --profile scraper up</code>，见 10.1）。</li>
+</ul>
+
+<h3>4.6 抓取技术方案（落地链）</h3>
+<pre><code>URL 输入
+  → httpx 抓取（浏览器指纹伪装，防反爬）
+  → ① JSON-LD (schema.org/Recipe)      ← 覆盖 80%+ 菜谱站
+  → ② OpenGraph / 微数据 (extruct)
+  → ③ 大模型抽取（正文 → 结构化 JSON）
+  → 清洗（去广告/无关段落）
+  → 食材文本结构化（数量/单位/食材/备注 + 置信度）
+  → 图片下载本地化</code></pre>
+
+<h3>4.7 workout-cool —— 🟢 主代码来源</h3>
+<p><strong>技术栈</strong>：Next.js 16（App Router）+ React 19 + TS + Tailwind 3.4 + shadcn/ui(new-york/neutral) + Prisma 6 + PostgreSQL + better-auth + recharts 3 + Zustand + TanStack Query + next-international。</p>
+<blockquote class="warn">⚠️ 坑：它的 <code>app/</code> 在<strong>仓库根目录</strong>而非 <code>src/app</code>；新项目统一到 <code>src/app</code>。</blockquote>
+<h4>4.7.1 必拷清单（按价值排序）</h4>
+<table>
+<tr><th>#</th><th>资产</th><th>路径</th><th>为什么必拷</th></tr>
+<tr><td>1</td><td><strong>卡路里计算器全套</strong></td><td><code>app/[locale]/(app)/tools/calorie-calculator/**</code></td><td>5 种公式 + 宏量计算，命中需求 B2</td></tr>
+<tr><td>2</td><td><strong>BMI 计算器</strong></td><td><code>app/[locale]/(app)/tools/bmi-calculator/**</code></td><td>配套健康指标</td></tr>
+<tr><td>3</td><td><strong>shadcn 组件全集</strong></td><td><code>src/components/ui/*</code></td><td>整个 UI 基座（约 30 标准件 + 25 自定义件）</td></tr>
+<tr><td>4</td><td><strong>统计图表套件</strong></td><td><code>src/features/statistics/components/{WeightProgressionChart,VolumeChart,OneRepMaxChart,TimeframeSelector}.tsx</code> + <code>hooks/use-chart-theme.ts</code></td><td>明暗适配折线/柱状图</td></tr>
+<tr><td>5</td><td><strong>应用外壳</strong></td><td><code>src/features/layout/{Header,BottomNavigation,Footer}.tsx</code> + <code>app/[locale]/(app)/layout.tsx</code></td><td>移动优先卡片式布局 + 底部 Tab</td></tr>
+<tr><td>6–16</td><td>训练模块</td><td><code>workout-builder/ui/</code>（多步向导、13 张肌群 SVG、肌群/器械选择器、动作卡片、视频弹窗）、<code>workout-session/ui/</code>（组记录、计时器、热力图、训练列表）、<code>programs/ui/</code>（计划卡片/详情/进度）</td><td>训练模块核心，全部 🟢 拷贝</td></tr>
+<tr><td>17–28</td><td>基础设施</td><td>主题切换、语言切换、i18n 全套（含 <code>proxy.ts</code>）、认证组件、UserDropdown、工具函数（<code>cn</code>/单位换算/日期/格式化）、hooks、tailwind 配置、PWA、ErrorBoundaries</td><td>全部 🟢 拷贝</td></tr>
+</table>
+<h4>4.7.2 必须剔除/改造</h4>
+<table>
+<tr><th>内容</th><th>路径</th><th>处理</th></tr>
+<tr><td>广告位</td><td><code>src/components/ads/**</code>（18 文件）</td><td>❌ 整删</td></tr>
+<tr><td>付费墙 / 订阅支付</td><td><code>features/premium/**</code>、<code>shared/lib/premium/</code>、revenuecat、Stripe</td><td>❌ 整删</td></tr>
+<tr><td>赞助商</td><td><code>features/sponsor/**</code></td><td>❌ 整删</td></tr>
+<tr><td>排行榜</td><td><code>features/leaderboard/**</code></td><td>⚠️ 改造为「情侣 PK 榜」（F4）</td></tr>
+<tr><td>管理后台</td><td><code>features/admin/**</code></td><td>⚠️ 精简保留（自己管数据）</td></tr>
+<tr><td>daisyUI</td><td>tailwind.config / globals.css</td><td>⚠️ 建议移除；Header/Footer 的 <code>btn/navbar/dropdown</code> 类需替换</td></tr>
+<tr><td>SEO / 多语言</td><td><code>components/seo/**</code>、locales 多语言</td><td>⚠️ SEO 可删；语言只留 zh-CN + en</td></tr>
+</table>
+<h4>4.7.3 P0 拷贝操作命令</h4>
+<pre><code><span class="cm"># 1. fork 整个仓库作为项目起点</span>
+git clone &lt;workout-cool&gt; ai-sports-health && cd ai-sports-health
+
+<span class="cm"># 2. 删除商业化模块</span>
+rm -rf src/components/ads src/features/premium src/features/sponsor \
+       src/shared/lib/premium src/shared/lib/revenuecat src/components/premium
+
+<span class="cm"># 3. 保留并改造</span>
+<span class="cm">#    - locales/zh-CN.ts → 替换为「运动健康」文案</span>
+<span class="cm">#    - prisma/schema.prisma → 按第 7 章重写</span>
+<span class="cm">#    - BottomNavigation.tsx → 改为：今日/运动/饮食/菜谱/助手/我的</span>
+
+<span class="cm"># 4. locales/ 只保留 zh-CN.ts + en.ts；5. 移除 daisyUI（见 4.7.2）</span></code></pre>
+
+<h3>4.8 FitTrackee —— 🟡 移植为主，纯函数直搬</h3>
+<p><strong>前端根目录</strong>：<code>fittrackee_client/</code>（<strong>不是 frontend/</strong>）。技术栈：Vue 3.5 + TS + Vite 7 + Vuex 4 + vue-i18n 11 + Chart.js 4 + Leaflet 1.9 + SCSS。</p>
+<h4>4.8.1 ⭐ 可原样搬运的纯逻辑（价值最高、成本最低）</h4>
+<table>
+<tr><th>文件（<code>fittrackee_client/src/</code>）</th><th>内容</th><th>价值</th></tr>
+<tr><td><code>utils/units.ts</code></td><td>单位换算（km↔mi、min/km↔min/mi，含 <code>getPace</code> 解析 HH:MM:SS）</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>utils/statistics.ts</code></td><td><code>formatStats/getDatasets/updateChartParams</code> 统计数据组装</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>utils/records.ts</code></td><td>个人纪录聚合 <code>getRecordsBySports</code></td><td>⭐⭐⭐</td></tr>
+<tr><td><code>utils/sports.ts</code></td><td><code>sportColors</code>（29 项运动配色表）+ <code>translateSports</code></td><td>⭐⭐⭐</td></tr>
+<tr><td><code>utils/duration.ts</code> / <code>dates.ts</code> / <code>workouts.ts</code> / <code>tooltip.ts</code></td><td>时长格式化 / 日期 / 图表配色（含深色）/ tooltip 配置</td><td>⭐⭐</td></tr>
+<tr><td><code>types/*.ts</code>（20 个文件）</td><td>workouts / statistics / user / units / chart / geojson / heatmap / map 等</td><td>⭐⭐⭐</td></tr>
+</table>
+<h4>4.8.2 图标与主题资产</h4>
+<table>
+<tr><th>资产</th><th>路径</th><th>数量</th><th>处理</th></tr>
+<tr><td><strong>运动类型图标</strong></td><td><code>components/Common/Images/SportImage/*.vue</code></td><td>29 个</td><td>🟡 抽 <code>&lt;svg&gt;</code> → <code>sportIcons/*.tsx</code></td></tr>
+<tr><td>装备类型图标</td><td><code>EquipmentTypeImage/*.vue</code></td><td>11 个</td><td>同上</td></tr>
+<tr><td>天气/其他图标</td><td><code>public/img/weather/*.svg</code>、<code>img/workouts/*.svg</code></td><td>13+7 个</td><td>🟢 直接拷贝</td></tr>
+<tr><td><strong>浅/深色 CSS 变量</strong></td><td><code>scss/colors.scss</code>、<code>colors-dark.scss</code></td><td>—</td><td>🟢 几乎零改动搬进 globals.css（含 <code>--map-filter</code> 地图深色滤镜）</td></tr>
+</table>
+<blockquote>⚠️ MiFitness 的运动类型（strength_training/climbing_machine/rope_skipping/mixed_aerobics）在 29 图标里没有——需用 lucide-react 的 <code>Dumbbell</code>/<code>Footprints</code> 等补齐 4 个。</blockquote>
+<h4>4.8.3 状态管理模块划分（照搬为 Zustand store 设计）</h4>
+<p>FitTrackee Vuex 10 模块 → 本项目简化为：<code>user / profile / workout / nutrition / recipe / food / cycle / ui</code>。</p>
+<h4>4.8.4 关键组件移植要点</h4>
+<table>
+<tr><th>组件</th><th>难点</th><th>要点</th></tr>
+<tr><td><code>Dashboard/UserCalendar/DonutChart.vue</code></td><td>易</td><td>⭐ 纯 SVG stroke-dasharray 无依赖，几乎逐行翻译成 JSX，用于宏量占比</td></tr>
+<tr><td><code>Workout/WorkoutDetail/WorkoutChart</code></td><td>难</td><td>距离/时长、速度/配速切换、框选缩放、跨图联动 tooltip</td></tr>
+<tr><td><code>WorkoutChart/hoverLine.ts</code> / <code>legend.ts</code></td><td>中</td><td>⭐ 标准 Chart.js 插件对象，<strong>可原样复用</strong></td></tr>
+<tr><td><code>WorkoutMap</code> / <code>WorkoutsMap</code></td><td>难</td><td>Leaflet 轨迹 + 全屏 + 热力切换 + markercluster（超 3000 点先确认）</td></tr>
+</table>
+
+<h3>4.9 Mealie —— 🟡 饮食模块主要参考</h3>
+<p><strong>前端根目录</strong>：<code>frontend/</code>。技术栈：Nuxt 4 + Vue 3 + Vuetify 3 + vue-draggable-plus。核心判断：Vuetify 组件需替换成 shadcn，但<strong>交互逻辑、数据组织、字段定义</strong>价值极高。</p>
+<h4>4.9.1 ⭐⭐ 食材编辑器（最重要组件）<code>RecipeIngredientEditor.vue</code></h4>
+<table>
+<tr><th>位置</th><th>控件</th><th>关键行为</th></tr>
+<tr><td>①</td><td>数量输入</td><td>min 0，拦截 <code>- + e</code> 键</td></tr>
+<tr><td>②</td><td><strong>单位自动补全</strong></td><td>输入不存在时显示"按回车创建"→ <code>createAssignUnit()</code> 直接建库并选中</td></tr>
+<tr><td>③</td><td><strong>食材自动补全</strong></td><td>同上 → <code>createAssignFood()</code>；子菜谱切换为菜谱搜索</td></tr>
+<tr><td>④</td><td>备注</td><td>—</td></tr>
+</table>
+<div class="callout impl">移植：shadcn 用 <code>Combobox</code>（Command + Popover）承载联想；"回车即创建"= 本地列表实时过滤 + <code>onKeyDown</code> 拦截 Enter；拖拽用 dnd-kit。附加能力：拖拽把手、上下文菜单（增删分区/切换子菜谱/替代品/上下插入/删除）。</div>
+<h4>4.9.2 ⭐ 营养表（11 个字段，键名固定可直接当常量）</h4>
+<pre><code>calories / proteinContent / fatContent / saturatedFatContent / transFatContent
+unsaturatedFatContent / carbohydrateContent / sugarContent / fiberContent
+sodiumContent / cholesterolContent</code></pre>
+<div class="callout impl">Mealie 只存字符串不计算。本项目必须扩展为数值：<strong>每 100g / 每份双口径切换</strong>、宏量环形图（FitTrackee DonutChart）、与每日目标进度对比。</div>
+<h4>4.9.3 菜谱详情页「四态」设计（照搬）</h4>
+<table>
+<tr><th>模式</th><th>触发</th><th>布局</th></tr>
+<tr><td>VIEW</td><td>默认</td><td>头部信息卡 → 两栏（左食材/右步骤）</td></tr>
+<tr><td>EDIT</td><td><code>?edit=</code></td><td>信息编辑 + 工具栏 + 食材编辑</td></tr>
+<tr><td>EDIT_JSON</td><td><code>?edit=</code>+JSON</td><td>直接编辑 JSON</td></tr>
+<tr><td><strong>COOK 烹饪模式</strong></td><td><code>?cook=</code></td><td>⭐ 左右两栏独立滚动（食材/步骤），步骤点击勾选，<code>WakelockSwitch</code> 屏幕常亮</td></tr>
+</table>
+<h4>4.9.4 备餐/购物清单关键交互</h4>
+<table>
+<tr><th>组件</th><th>关键交互</th></tr>
+<tr><td><code>MealPlanDatePicker</code></td><td>有安排的日期着色（有餐次=主色/无=灰/选中=浅色）</td></tr>
+<tr><td><code>ShoppingListItem</code></td><td>⭐ 左滑勾选（阈值 50px，阻止页面滚动）；勾选后划线 + 完成日期</td></tr>
+<tr><td>清单页</td><td>按标签分组折叠 + 组内拖拽排序 + 已勾选独立面板</td></tr>
+<tr><td><code>RecipeDialogAddToShoppingList</code></td><td>三级勾选树（菜谱→分区→食材）；<code>consolidateRecipesIntoSections</code> 聚合逻辑可照搬</td></tr>
+</table>
+<h4>4.9.5 ⭐ 食材解析向导（拍照识别的交互原型）</h4>
+<table>
+<tr><th>步骤</th><th>内容</th></tr>
+<tr><td>LOADING</td><td>解析中</td></tr>
+<tr><td>INFO</td><td>自动解析数/待核对数</td></tr>
+<tr><td>PARSE</td><td>⭐ 逐条：原文、<strong>置信度百分比</strong>（低于阈值红色+警告图标）、内嵌编辑器、缺失单位/食材<strong>一键创建或加为别名</strong></td></tr>
+<tr><td>REVIEW</td><td>拖拽排序复核，可切换解析器</td></tr>
+</table>
+<h4>4.9.6 composables 优先移植为 React hooks</h4>
+<table>
+<tr><th>composable</th><th>内容</th><th>价值</th></tr>
+<tr><td><code>use-recipe-nutrition.ts</code></td><td>营养字段定义 + 解析</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>use-fraction.ts</code> / <code>use-scaled-amount.ts</code></td><td>份量缩放与分数换算</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>use-unit-conversion.ts</code></td><td>单位制换算</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>use-recipe-ingredients.ts</code></td><td><code>parseIngredientText</code> 食材文本解析</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>use-parse-ingredients-dialog</code></td><td>解析向导状态机</td><td>⭐⭐⭐</td></tr>
+<tr><td><code>use-recipe-time.ts</code></td><td>时间解析（"1h30m"）</td><td>⭐⭐</td></tr>
+</table>
+<h4>4.9.7 i18n 词条与导入路由</h4>
+<ul>
+<li>中文词条 <code>frontend/app/lang/messages/zh-CN.json</code> 的 <code>recipe.*</code> 与 <code>shopping-list.*</code> 命名空间可整体迁移。</li>
+<li>图标语义映射 <code>lib/icons/icons.ts</code>（~145 个 MDI 语义名）→ 照搬语义名到 lucide-react。</li>
+<li>导入路由分类照搬：<code>/recipes/new</code>、<code>/recipes/import/url</code>、<code>/recipes/import/photo</code>、<code>/recipes/import/bulk</code>。</li>
+</ul>
+
+<h3>4.10 wger —— 🔵 数据与范式</h3>
+<blockquote class="warn">重要事实：wger 现代 UI 已迁到独立 npm 包 <code>@wger-project/react-components</code>，本仓库没有 React 源码。<strong>不要指望从 wger 拿组件，要拿数据和交互范式。</strong></blockquote>
+<h4>4.10.1 ⭐⭐⭐ 动作库数据（<code>wger/exercises/fixtures/</code>）</h4>
+<table>
+<tr><th>文件</th><th>条数</th><th>内容</th></tr>
+<tr><td><code>exercise-base-data.json</code></td><td>872</td><td>动作基数据（category/variation_group/muscles/muscles_secondary/equipment + license 字段）</td></tr>
+<tr><td><code>translations.json</code></td><td>2429（翻译 2035 + 评论 276 + 别名 118）</td><td>名称 + 描述（HTML + Markdown 原文）</td></tr>
+<tr><td><code>muscles.json</code> / <code>categories.json</code> / <code>equipment.json</code></td><td>16 / 8 / 12</td><td>字典表</td></tr>
+</table>
+<blockquote class="warn">⚠️ 基数据<strong>不含 name/description/图片/视频</strong>——名称描述在 translation 里，导入时要 JOIN。仓库内无内置动作图库，图片需从 wger.de 拉取（可选）。</blockquote>
+<h4>4.10.2 ⭐⭐⭐ 肌肉示意图（34 个 SVG，<code>wger/core/static/images/muscles/</code>）</h4>
+<ul>
+<li><code>main/muscle-1..16.svg</code>（主肌肉高亮）+ <code>secondary/muscle-1..16.svg</code> + 正/背面人体底图 2 张。</li>
+<li>每块肌肉有 <code>is_front</code> 决定叠正面还是背面底图；CSS <code>filter</code> 换色。</li>
+<li>支撑两个杀手交互：<strong>点肌肉筛动作</strong>、<strong>训练热力图</strong>（按最近训练部位上色）。</li>
+</ul>
+<h4>4.10.3 动作筛选维度（Prisma 实现对照）</h4>
+<table>
+<tr><th>维度</th><th>实现</th></tr>
+<tr><td>分类 / 主肌肉 / 次肌肉 / 器械 / 变式组</td><td>Prisma <code>where</code> + <code>hasSome</code></td></tr>
+<tr><td>名称全文检索（含别名，按相关度排序）</td><td>Postgres <code>pg_trgm</code></td></tr>
+<tr><td>语言</td><td>zh 优先，en 兜底</td></tr>
+</table>
+
+<h3>4.11 复用实施顺序（按阶段）</h3>
+<table>
+<tr><th>阶段</th><th>搬什么</th></tr>
+<tr><td><strong>A · P0 地基</strong></td><td>fork workout-cool 删商业化 → shadcn 全集 + 布局三件套 + 主题 + i18n + 工具函数 → FitTrackee CSS 变量 + 纯函数 + 类型 → 认证组件</td></tr>
+<tr><td><strong>B · P1 运动+档案</strong></td><td>卡路里/BMI 计算器、组记录/计时器/热力图、统计图表三件套、运动图标 29 个（转 React）、DonutChart、肌群 SVG、wger 动作库导入、肌肉示意图、多步向导</td></tr>
+<tr><td><strong>C · P2 饮食+菜谱</strong></td><td>食材编辑器、营养表、菜谱卡片/网格/详情四态、烹饪模式、步骤编辑器、解析向导、备餐、购物清单、营养/单位/时间 hooks、中文词条、通用组件（Markdown/DropZone/图片裁剪）、Nutri-Score 范式、变更历史+diff+回滚</td></tr>
+<tr><td><strong>D · P3 AI</strong></td><td>解析向导状态机改为"识别→确认→回写"、AI 配置页（8.6）、拍照识别结果卡片</td></tr>
+<tr><td><strong>E · P6 增强层</strong></td><td>3D（第 16 章）；wger 肌肉 SVG 作 2D 降级</td></tr>
+</table>
+
+<h3>4.12 动效与 3D 组件库（<code>软件/前端参考/</code>）⭐</h3>
+<blockquote>边界：只复用 <code>前端参考/</code> 里的<strong>独立组件库</strong>（animata/magicui/motion/R3F 生态）与 <code>3D融合方案/实施计划.md</code> 的设计体系；<strong>不复用旧项目 <code>初始未完成版recipe-platform</code> 的代码</strong>。</blockquote>
+<table>
+<tr><th>库</th><th>许可</th><th>拿什么</th></tr>
+<tr><td><strong>animata</strong></td><td>MIT</td><td><strong>业务组件</strong>：健康类 widget + 图表 + 导航</td></tr>
+<tr><td><strong>magicui</strong>（60 个 .tsx）</td><td>MIT</td><td><strong>质感包装</strong>：数字滚动、模糊进场、辉光卡片、流光边框、滚动进度、Bento、礼花</td></tr>
+<tr><td><strong>motion</strong>（v14）</td><td>MIT</td><td><strong>动画引擎</strong>：布局动画、手势、进出场、<code>motion/three</code> 连 R3F</td></tr>
+<tr><td>react-three-fiber / drei / postprocessing</td><td>MIT/Zlib</td><td>3D 底座（16 章）</td></tr>
+<tr><td>@paper-design/shaders</td><td>Apache-2.0</td><td>30 个零依赖 GLSL 预设</td></tr>
+</table>
+<h4>⭐ animata 自带"健康类"成品组件（几乎为本项目定制）</h4>
+<table>
+<tr><th>组件</th><th>效果</th><th>用在哪</th></tr>
+<tr><td><code>graphs/ring-chart.tsx</code></td><td>多环嵌套进度（Apple 健身三环）</td><td>主页「运动/站立/热量」三环</td></tr>
+<tr><td><code>widget/calorie-counter.tsx</code></td><td>成品热量卡（日期+头像+热量环）</td><td>今日热量主卡</td></tr>
+<tr><td><code>widget/water-tracker.tsx</code></td><td>交互式饮水（点按 +250ml）</td><td>饮水追踪 C8</td></tr>
+<tr><td><code>widget/sleep-tracker.tsx</code></td><td>睡眠阶段柱状卡</td><td>睡眠页 B4</td></tr>
+<tr><td><code>widget/weekly-progress.tsx</code></td><td>周一点阵周进度</td><td>周打卡/连续坚持</td></tr>
+<tr><td><code>graphs/donut-chart.tsx</code> / <code>gauge-chart.tsx</code></td><td>环形 / 仪表盘弧环</td><td>宏量占比 C3 / BMI / 心率区间</td></tr>
+<tr><td><code>tabs/fluid-tabs.tsx</code></td><td>弹簧指示器滑动 tabs</td><td>「日/周/月」切换</td></tr>
+<tr><td><code>container/animated-dock.tsx</code></td><td>macOS Dock 放大导航</td><td>底部快捷导航</td></tr>
+<tr><td><code>card/flip-card.tsx</code></td><td>3D 翻转卡</td><td>菜谱卡正面图/背面营养</td></tr>
+<tr><td><code>list/transition-list.tsx</code> / <code>text/counter.tsx</code></td><td>列表交错进出场 / 数字滚动</td><td>饮食记录列表 / 热量步数体重</td></tr>
+<tr><td><code>bento-grid/*.tsx</code>（11 种）</td><td>Bento 网格布局</td><td>仪表盘首页</td></tr>
+</table>
+<h4>Top 10 动效组件（按观感贡献排序）</h4>
+<table>
+<tr><th>#</th><th>组件</th><th>来源</th><th>理由</th></tr>
+<tr><td>1</td><td>RingChart</td><td>animata</td><td>Apple 健身同款，主页灵魂</td></tr>
+<tr><td>2</td><td>NumberTicker</td><td>magicui</td><td>数字"贵气"来源，弹簧滚动</td></tr>
+<tr><td>3</td><td>BlurFade</td><td>magicui</td><td>全站进场基调，成本最低收益最大</td></tr>
+<tr><td>4</td><td>CalorieCounter</td><td>animata</td><td>成品热量卡，上线级</td></tr>
+<tr><td>5</td><td>FluidTabs</td><td>animata</td><td>layout 动画 tab 指示器</td></tr>
+<tr><td>6</td><td>MagicCard</td><td>magicui</td><td>鼠标辉光卡（依赖 next-themes）</td></tr>
+<tr><td>7</td><td>WaterTracker</td><td>animata</td><td>微交互完整（按压/进度/目标态），交互标杆</td></tr>
+<tr><td>8</td><td>AnimatedCircularProgressBar</td><td>magicui</td><td>纯 CSS 变量过渡环图，轻量</td></tr>
+<tr><td>9</td><td>ScrollProgress</td><td>magicui</td><td>20 行代码，详情页高级感立竿见影</td></tr>
+<tr><td>10</td><td>Dock</td><td>magicui</td><td>macOS 风底部导航，移动端差异化</td></tr>
+</table>
+<h4>性能注意（低端机/手机慎用）</h4>
+<table>
+<tr><th>组件</th><th>风险</th><th>处理</th></tr>
+<tr><td>particles / meteors / flickering-grid / warp-background</td><td>canvas/DOM 粒子常驻渲染</td><td>移动端不渲染或数量减半 + prefers-reduced-motion</td></tr>
+<tr><td>globe / icon-cloud</td><td>WebGL（cobe），GPU 压力大</td><td>仅营销页懒加载，App 内禁用</td></tr>
+<tr><td>cool-mode / smooth-cursor / pointer / lens</td><td>桌面指针专属</td><td>按指针类型条件加载</td></tr>
+<tr><td>毛玻璃 backdrop-blur</td><td>移动端掉帧大户</td><td>面积最小化，低端机降为半透明纯色</td></tr>
+<tr><td>marquee / scroll-based-velocity</td><td>大面积 transform</td><td>控制条数，不与毛玻璃叠加</td></tr>
+<tr><td>motion layout 动画</td><td>布局测量卡顿</td><td>只在小组件用；列表重排用 variants</td></tr>
+<tr><td>R3F 场景</td><td>3D 本身</td><td><code>frameloop="demand"</code>；用 motion/three 替代每帧 React state 更新</td></tr>
+</table>
+<blockquote class="warn">许可：<code>21-高级效果参考/</code> 里 4 个 3D 仓库（drei-vanilla/caustic-volume/three-good-godrays/three-gpu-pathtracer）本地副本<strong>没有 LICENSE 文件</strong>，"MIT" 仅来自 npm 元数据——正式引入前必须回 GitHub 确认。<code>效果快览/清单.md</code> 收录 59 个精选效果项目可作选型索引。</blockquote>
+</section>
+<hr class="sep">
+<!-- ==================== 5 技术选型 ==================== -->
+<section id="s5">
+<h2><span class="no">5</span>技术选型（定稿）</h2>
+<h3>5.1 TypeScript 单体仓库</h3>
+<p><strong>理由</strong>：① workout-cool 可整站 fork（MIT）；② AI SDK 生态 TS 最成熟（流式+工具调用+多模态+语音）；③ 一套语言通吃 Web+App，领域逻辑与类型共享；④ <strong>R3F 生态最成熟</strong>，Capacitor 壳即 WebView，3D 代码两端通用；⑤ 本地已有大量前端参考。</p>
+<pre><code>ai-sports-health/                 <span class="cm">pnpm + Turborepo</span>
+├── apps/
+│   ├── web/                      <span class="cm">Next.js 16 (App Router, RSC)   ← fork workout-cool</span>
+│   └── mobile/                   <span class="cm">Capacitor 壳（Android）→ 复用 apps/web 产物</span>
+├── packages/
+│   ├── db/                       <span class="cm">Prisma schema + migrations + seed</span>
+│   ├── core/                     <span class="cm">领域逻辑：营养计算 / TDEE / 单位换算 / 1RM</span>
+│   ├── ai/                       <span class="cm">AI SDK：工具定义 / prompts / RAG</span>
+│   ├── api-client/               <span class="cm">类型安全的 API 客户端（web + mobile 共用）</span>
+│   ├── ui/                       <span class="cm">shadcn 组件 + 业务复用件</span>
+│   └── three/                    <span class="cm">3D 组件与资产加载（懒加载，见 5.4 / 第 16 章）</span>
+├── services/
+│   └── recipe-parser/            <span class="cm">FastAPI + recipe-scrapers（可选 sidecar）</span>
+└── docker/                       <span class="cm">compose 部署文件</span></code></pre>
+<h3>5.2 技术栈总表</h3>
+<table>
+<tr><th>层</th><th>选型</th><th>说明</th></tr>
+<tr><td>语言</td><td>TypeScript 5.x</td><td>全栈统一</td></tr>
+<tr><td>Web 框架</td><td><strong>Next.js 16</strong>（App Router）</td><td>复用 workout-cool</td></tr>
+<tr><td>UI</td><td><strong>Tailwind 3.4 + shadcn/ui + Radix</strong></td><td>复用 workout-cool</td></tr>
+<tr><td>状态</td><td>Zustand + TanStack Query + nuqs</td><td>复用 workout-cool</td></tr>
+<tr><td>表单</td><td>react-hook-form + zod</td><td>复用 workout-cool</td></tr>
+<tr><td>移动端</td><td><strong>Capacitor</strong>（Android APK / 未来鸿蒙壳）</td><td>一套 UI 两端跑</td></tr>
+<tr><td>后端 API</td><td>Next.js Route Handlers</td><td>单仓库，部署简单</td></tr>
+<tr><td>数据库</td><td><strong>PostgreSQL 16</strong>（+ pg_trgm + pgvector）</td><td>关系型 + JSONB + 向量</td></tr>
+<tr><td>ORM</td><td><strong>Prisma 6</strong></td><td>复用 workout-cool</td></tr>
+<tr><td>向量检索</td><td><strong>pgvector</strong></td><td>不另起向量库</td></tr>
+<tr><td>队列</td><td><strong>pg-boss</strong>（基于 Postgres）</td><td>2C2G 下省掉 Redis（10.1）</td></tr>
+<tr><td>认证</td><td><strong>better-auth</strong></td><td>复用 workout-cool</td></tr>
+<tr><td>文件存储</td><td>本地磁盘（Caddy 托管）或 Cloudflare R2</td><td>不用 MinIO（省内存）</td></tr>
+<tr><td>AI</td><td><strong>Vercel AI SDK</strong> + 多模态大模型</td><td>对话/工具调用/流式/语音</td></tr>
+<tr><td>语音</td><td>Web Speech API / Whisper（STT）+ TTS</td><td>语音输入与播报</td></tr>
+<tr><td>图表</td><td>recharts（复用）+ react-chartjs-2（运动分析图）</td><td>—</td></tr>
+<tr><td>地图</td><td>Leaflet + react-leaflet</td><td>路线/热力图</td></tr>
+<tr><td>3D</td><td>React Three Fiber + three.js + drei</td><td>增强层，懒加载</td></tr>
+<tr><td>动效</td><td><strong>motion（Framer Motion）+ Lenis</strong></td><td>不引 GSAP</td></tr>
+<tr><td>国际化</td><td>next-international</td><td>复用 workout-cool；只留 zh-CN + en</td></tr>
+<tr><td>部署</td><td>Docker Compose on VPS</td><td>第 10 章</td></tr>
+</table>
+<h3>5.3 为什么否决「Python 后端 + Nuxt」</h3>
+<table>
+<tr><th>否决理由</th><th>说明</th></tr>
+<tr><td>3D 前端</td><td>R3F 生态最成熟；Capacitor 壳里就是 WebView，3D 直接跑；Vue/Nuxt 3D 生态弱</td></tr>
+<tr><td>Web+App 共享</td><td>Capacitor 复用 Web 产物，一套 UI 两端跑</td></tr>
+<tr><td>AI 集成</td><td>Vercel AI SDK 流式+工具调用+多模态最省事</td></tr>
+<tr><td>Python 强项不丢</td><td>sidecar 保留：菜谱抓取、食材 NLP、批量导入——直接跑 Mealie/FitTrackee 现成模块</td></tr>
+</table>
+<h3>5.4 为 3D 增强预留的架构（现在就要遵守的约束）</h3>
+<ol>
+<li><strong>3D 代码独立分包</strong>——<code>packages/three</code>，<code>next/dynamic</code> 懒加载，<strong>绝不进首屏 bundle</strong>（three.js 本体约 600KB）。</li>
+<li><strong>资产管线统一</strong>——glTF/GLB + Draco/Meshopt 压缩，走对象存储 + CDN，Web 与 App 共用。</li>
+<li><strong>能力探测降级</strong>——WebGL 不可用/软渲染/低端设备按三档降级，整层不建 canvas 时用 2D 替代（16.4④）。</li>
+<li><strong>Feature Flag</strong>——3D 全部挂 flag，核心数据流不依赖它。</li>
+<li><strong>数据与渲染分离</strong>——3D 只消费标准化数据接口（体型参数、营养比例、训练部位），不直接读库。</li>
+<li><strong>全站唯一滚动轴</strong>——Lenis 产出 <code>rail = { p, zone, local, velocity, dir }</code>，DOM 动效与 WebGL 共用。</li>
+</ol>
+<table>
+<tr><th>库</th><th>用途</th></tr>
+<tr><td><code>three</code> + <code>@react-three/fiber</code></td><td>3D 渲染核心</td></tr>
+<tr><td><code>@react-three/drei</code></td><td>工具集（<strong>逐项 import</strong>，别整包）</td></tr>
+<tr><td><code>motion/three</code></td><td>MotionValue 直驱 R3F，3D 动效与滚动联动</td></tr>
+<tr><td><code>lenis</code></td><td>平滑滚动 + rail 进度对象</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 6 系统架构 ==================== -->
+<section id="s6">
+<h2><span class="no">6</span>系统架构</h2>
+<pre><code>┌─ 客户端 ──────────────────────────────────────────┐
+│  Web 端 (Next.js PWA)   移动端 (Capacitor·Android) │
+└──────────┬────────────────────────────────────────┘
+           ▼
+   Caddy（HTTPS + 反向代理 + 静态文件托管）
+           ▼
+┌─ 应用层 ───────────────────────────────────────────┐
+│  API 服务 (Next.js Route Handlers)                 │
+│  AI 编排层 (AI SDK · 工具调用 · RAG，packages/ai)  │
+│  后台任务 (pg-boss Worker：抓取/图片/定时/物化)    │
+└──┬──────────────┬───────────────┬─────────────────┘
+   │              │内网 HTTP      ▼
+   │              │         recipe-parser (FastAPI sidecar)
+   │              │              ↓ 外呼
+   ▼              ▼         Open Food Facts / USDA FDC
+┌─ 数据层 ──────────────────┐   ┌─ 外部 ─────────────┐
+│ PostgreSQL 16 (+pgvector) │   │ 大模型 API（多模态+ │
+│ 对象存储/本地磁盘（图片）  │   │ 语音，用户自填 8.6）│
+└───────────────────────────┘   └────────────────────┘</code></pre>
+<p><strong>关键架构决策</strong>：</p>
+<ol>
+<li><strong>单体优先</strong>：2 个用户，不需要微服务；只有"菜谱抓取/食材解析"拆成 Python sidecar（库生态原因）。</li>
+<li><strong>pgvector 而非独立向量库</strong>：数据量小，一个 Postgres 搞定关系+向量。</li>
+<li><strong>AI 编排层独立</strong>：工具定义抽成 <code>packages/ai</code>，Web 和 App 共用。</li>
+<li><strong>离线优先</strong>：移动端本地缓存 + 写队列，联网同步。</li>
+<li><strong>队列用 pg-boss</strong>：2C2G 下不跑 Redis（10.1 决策 #3）。</li>
+</ol>
+</section>
+<hr class="sep">
+<!-- ==================== 7 数据模型 ==================== -->
+<section id="s7">
+<h2><span class="no">7</span>数据模型设计</h2>
+<h3>7.1 实体关系（文字版 ER）</h3>
+<pre><code>USER ─1:1─ PROFILE              USER ─N:1─ HOUSEHOLD
+USER ─1:N─ BODY_MEASUREMENT     USER ─1:N─ WORKOUT_SESSION ─1:N─ EXERCISE_ENTRY ─1:N─ WORKOUT_SET
+USER ─1:N─ DAILY_SUMMARY        EXERCISE ─1:N─ EXERCISE_ENTRY
+USER ─1:N─ MEAL_LOG ─0:1─ RECIPE / FOOD
+RECIPE ─1:N─ RECIPE_INGREDIENT ─N:1─ FOOD / UNIT
+FOOD ─1:N─ FOOD_ALIAS           FOOD ─1:N─ FOOD_UNIT_CONVERSION ─N:1─ UNIT
+USER ─1:N─ CYCLE_LOG            USER ─1:N─ DISH_REQUEST ─0:1─ RECIPE
+USER ─1:N─ AI_CONVERSATION ─1:N─ AI_MESSAGE</code></pre>
+<h3>7.2 完整 Prisma Schema（实现基准，<code>packages/db/schema.prisma</code>）</h3>
+<pre><code><span class="cm">// ============ 用户与家庭 ============</span>
+model User {
+  id            BigInt    @id @default(autoincrement())
+  email         String    @unique
+  name          String
+  avatarUrl     String?
+  passwordHash  String    <span class="cm">// better-auth 管理</span>
+  householdId   BigInt?
+  household     Household? @relation(fields: [householdId], references: [id])
+  profile       Profile?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime? <span class="cm">// 软删除</span>
+}
+
+model Household {
+  id        BigInt   @id @default(autoincrement())
+  name      String
+  members   User[]
+  createdAt DateTime @default(now())
+}
+
+model Profile {
+  id            BigInt  @id @default(autoincrement())
+  userId        BigInt  @unique
+  user          User    @relation(fields: [userId], references: [id])
+  heightCm      Float
+  birthdate     DateTime @db.Date
+  gender        String  <span class="cm">// male / female</span>
+  activityLevel String  <span class="cm">// sedentary/light/moderate/high/extreme → 1.2/1.375/1.55/1.725/1.9</span>
+  bodyFatPct    Float?
+  goalType      String  <span class="cm">// cut / maintain / bulk</span>
+  targetWeightKg Float?
+  unitPrefs     Json    @default("{}")   <span class="cm">// {weight:'kg', length:'cm', energy:'kcal'}</span>
+  aiMemory      Json    @default("{}")   <span class="cm">// AI 个性化记忆（口味/忌口/习惯，8.5）</span>
+  visibility    Json    @default("{}")   <span class="cm">// F5 各模块可见性 {workout:'private'|'partner'|'shared', ...}</span>
+}
+
+<span class="cm">// ============ 身体数据 ============</span>
+model BodyMeasurement {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt
+  date       DateTime @db.Date
+  weightKg   Float?
+  bodyFatPct Float?
+  girths     Json     @default("{}")   <span class="cm">// {chest:92, waist:78, hip:95, arm:32, thigh:55, custom:{}}</span>
+  source     String   @default("manual") <span class="cm">// manual / mifitness</span>
+  @@unique([userId, date])             <span class="cm">// 幂等去重键（9.3）</span>
+}
+
+model DailySummary {
+  id             BigInt   @id @default(autoincrement())
+  userId         BigInt
+  date           DateTime @db.Date
+  steps          Int?
+  caloriesBurned Float?    <span class="cm">// 总消耗</span>
+  activeCalories Float?    <span class="cm">// 主动消耗</span>
+  sleepMin       Int?
+  sleepStages    Json?     <span class="cm">// {deep, light, rem, awake} 分钟</span>
+  restingHr      Int?
+  spo2           Float?
+  stress         Int?
+  pai            Int?
+  standCount     Int?
+  @@unique([userId, date])
+}
+
+<span class="cm">// 高频时序（MiFitness 5 分钟粒度，221 万行级）——按月分区（Prisma 之外用原生 SQL 建分区）</span>
+model HealthSample {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt
+  source    String   @default("mifitness")
+  deviceId  String
+  metric    String   <span class="cm">// heart_rate / steps / sleep / calories / spo2 / stress / valid_stand / daily.*</span>
+  ts        DateTime @db.Timestamptz
+  value     Json     <span class="cm">// 原始 Value JSON 全字段保留，不做有损裁剪</span>
+  createdAt DateTime @default(now())
+  @@unique([userId, deviceId, metric, ts])  <span class="cm">// 幂等去重键</span>
+  @@index([userId, metric, ts])
+}
+
+<span class="cm">// ============ 运动 ============</span>
+model Exercise {
+  id               BigInt  @id @default(autoincrement())
+  uuid             String? @unique  <span class="cm">// wger uuid</span>
+  name             String
+  nameEn           String?
+  description      String? @db.Text <span class="cm">// Markdown</span>
+  category         String?          <span class="cm">// Legs/Back/Arms/Abs/Shoulders/Chest/Cardio/Calves</span>
+  primaryMuscles   String[]         <span class="cm">// ['chest','triceps']</span>
+  secondaryMuscles String[]
+  equipment        String[]
+  mechanics        String?          <span class="cm">// compound / isolation</span>
+  variationGroup   Int?
+  videoUrl         String?
+  imageUrl         String?
+  source           String  @default("wger")  <span class="cm">// wger / custom</span>
+  license          Json    @default("{}")
+  aliases          ExerciseAlias[]
+}
+
+model ExerciseAlias {
+  id         BigInt @id @default(autoincrement())
+  exerciseId BigInt
+  exercise   Exercise @relation(fields: [exerciseId], references: [id])
+  alias      String
+  @@unique([exerciseId, alias])
+}
+
+model WorkoutSession {
+  id            BigInt   @id @default(autoincrement())
+  userId        BigInt
+  sportType     String   <span class="cm">// strength_training / outdoor_running / climbing_machine / ... 可自定义</span>
+  startAt       DateTime @db.Timestamptz
+  endAt         DateTime? @db.Timestamptz
+  timezone      String?  <span class="cm">// 由 MiFitness timezone 字段换算（9.4），如 'Asia/Shanghai'</span>
+  durationS     Int?
+  movingDurationS Int?
+  pauseDurationS  Int?
+  distanceKm    Float?
+  avgPaceSecKm  Int?     bestPaceSecKm Int?
+  avgSpeedKmh   Float?   maxSpeedKmh   Float?
+  avgHr         Int?     maxHr         Int?  minHr Int?
+  hrZones       Json?    <span class="cm">// {warmup,fat_burn,aerobic,anaerobic,extreme} 各秒数</span>
+  calories      Float?   <span class="cm">// 主动</span>
+  totalCalories Float?   <span class="cm">// 总</span>
+  trainEffect   Float?
+  aerobicEffectLevel  Int? anaerobicEffectLevel Int?
+  trainLoad     Float?   trainLoadLevel Int?
+  recoverHours  Int?
+  cadence       Int?     power          Int?
+  elevationGain Float?   altitude       Float?
+  routeGeojson  Json?
+  weather       Json?
+  notes         String?  @db.Text
+  tags          String[]
+  entries       ExerciseEntry[]
+  source        String   @default("manual")  <span class="cm">// manual / mifitness / gpx / ...</span>
+  deletedAt     DateTime?
+  @@unique([userId, startAt, sportType])  <span class="cm">// 幂等去重键</span>
+  @@index([userId, startAt])
+}
+
+model ExerciseEntry {
+  id         BigInt @id @default(autoincrement())
+  sessionId  BigInt
+  session    WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId BigInt?
+  order      Int
+  notes      String?
+  sets       WorkoutSet[]
+}
+
+model WorkoutSet {
+  id        BigInt @id @default(autoincrement())
+  entryId   BigInt
+  entry     ExerciseEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  setIndex  Int
+  weightKg  Float?
+  reps      Int?
+  rir       Int?     <span class="cm">// Reps In Reserve</span>
+  restS     Int?
+  isWarmup  Boolean @default(false)
+  setType   String  @default("normal") <span class="cm">// normal / superset / dropset / failure</span>
+}
+
+model TrainingPlan {
+  id        BigInt @id @default(autoincrement())
+  userId    BigInt
+  name      String
+  cycleType String?  <span class="cm">// hypertrophy / cut / deload</span>
+  days      PlanDay[]
+  isActive  Boolean @default(true)
+}
+
+model PlanDay {
+  id       BigInt @id @default(autoincrement())
+  planId   BigInt
+  plan     TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  weekday  Int     <span class="cm">// 1..7</span>
+  name     String  <span class="cm">// '推' '拉' '腿'</span>
+  slots    PlanSlot[]
+}
+
+model PlanSlot {
+  id             BigInt @id @default(autoincrement())
+  dayId          BigInt
+  day            PlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exerciseId     BigInt
+  order          Int
+  targetSets     Int
+  progression    Json    @default("{}") <span class="cm">// {type:'weight'|'reps'|'rir', step:2.5, maxReps:12, ...} 参考 wger slot_entry</span>
+}
+
+model PersonalRecord {
+  id         BigInt @id @default(autoincrement())
+  userId     BigInt
+  exerciseId BigInt?
+  type       String  <span class="cm">// 1rm / max_weight / best_pace / longest_distance / max_volume</span>
+  value      Float
+  achievedAt DateTime
+  sessionId  BigInt?
+  @@index([userId, exerciseId, type])
+}
+
+model EquipmentItem {
+  id              BigInt @id @default(autoincrement())
+  userId          BigInt
+  name            String
+  type            String  <span class="cm">// shoes / bike / racket ...</span>
+  totalDistanceKm Float   @default(0)
+  wearThresholdKm Float?
+  isActive        Boolean @default(true)
+}
+
+<span class="cm">// ============ 食材与营养 ============</span>
+model Food {
+  id               BigInt  @id @default(autoincrement())
+  name             String
+  category         String?
+  brand            String?
+  barcode          String? @unique
+  kcal100g         Float?
+  protein100g      Float?
+  fat100g          Float?
+  saturatedFat100g Float?
+  carbs100g        Float?
+  sugar100g        Float?
+  fiber100g        Float?
+  sodium100g       Float?  <span class="cm">// mg</span>
+  cholesterol100g  Float?  <span class="cm">// mg</span>
+  isVegan          Boolean @default(false)
+  isVegetarian     Boolean @default(false)
+  nutriScore       String?
+  source           String  @default("manual") <span class="cm">// manual / usda / off / china_table / ai_estimated</span>
+  confidence       String  @default("confirmed") <span class="cm">// confirmed / ai_estimated（3.5 待确认标记）</span>
+  householdId      BigInt?  <span class="cm">// null = 公共库</span>
+  aliases          FoodAlias[]
+  conversions      FoodUnitConversion[]
+  deletedAt        DateTime?
+  @@index([name])
+}
+
+model FoodAlias {
+  id     BigInt @id @default(autoincrement())
+  foodId BigInt
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  alias  String
+  @@unique([foodId, alias])
+}
+
+model Unit {
+  id               BigInt  @id @default(autoincrement())
+  name             String  @unique  <span class="cm">// 克 / 碗 / 勺 / 个</span>
+  plural           String?
+  abbreviation     String?
+  isMetric         Boolean @default(false) <span class="cm">// g/ml 类标准单位</span>
+}
+
+model FoodUnitConversion {
+  id     BigInt @id @default(autoincrement())
+  foodId BigInt
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  unitId BigInt
+  unit   Unit   @relation(fields: [unitId], references: [id])
+  grams  Float  <span class="cm">// 1 个鸡蛋 ≈ 50g → grams=50</span>
+  @@unique([foodId, unitId])
+}
+
+<span class="cm">// ============ 菜谱 ============</span>
+model Recipe {
+  id          BigInt   @id @default(autoincrement())
+  householdId BigInt
+  authorId    BigInt
+  name        String
+  slug        String
+  aliases     String[]
+  coverImage  String?   <span class="cm">// attachment key</span>
+  images      String[]
+  servings    Float    @default(1)
+  prepMin     Int?      cookMin Int?
+  difficulty  String?   <span class="cm">// easy / medium / hard</span>
+  cuisine     String?
+  tasteTags   String[]  <span class="cm">// ['辣','清淡','甜']</span>
+  description String?   @db.Text
+  rating      Float?
+  isFavorite  Boolean  @default(false)
+  wantToCook  Boolean  @default(false)
+  lastMadeAt  DateTime?
+  source      String    @default("manual") <span class="cm">// manual / url / photo / ai</span>
+  sourceUrl   String?
+  ingredients RecipeIngredient[]
+  steps       RecipeStep[]
+  nutrition   RecipeNutrition?
+  categories  RecipeCategory[] @relation("RecipeCategories")
+  tags        RecipeTag[]      @relation("RecipeTags")
+  tools       RecipeTool[]     @relation("RecipeTools")
+  deletedAt   DateTime?
+  @@unique([householdId, slug])
+  @@index([householdId, name])
+}
+
+model RecipeIngredient {
+  id           BigInt  @id @default(autoincrement())
+  recipeId     BigInt
+  recipe       Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  foodId       BigInt?  <span class="cm">// null = 未匹配到食材库（标黄提示）</span>
+  unitId       BigInt?
+  quantity     Float?
+  note         String?
+  originalText String?  <span class="cm">// 解析前原文（回溯用）</span>
+  section      String?  <span class="cm">// 分区标题</span>
+  order        Int
+  isSubRecipe  Boolean @default(false)
+  subRecipeId  BigInt?
+  substitutes  Json    @default("[]") <span class="cm">// 替代品 [{foodId, note}]</span>
+}
+
+model RecipeStep {
+  id       BigInt @id @default(autoincrement())
+  recipeId BigInt
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  idx      Int
+  title    String?  <span class="cm">// 分区标题</span>
+  text     String   @db.Text <span class="cm">// Markdown</span>
+  image    String?
+  linkedIngredientIds BigInt[] <span class="cm">// 关联食材（步骤引用）</span>
+}
+
+model RecipeNutrition {  <span class="cm">// 由 ingredients 实时计算后物化，可重算</span>
+  recipeId        BigInt @id
+  recipe          Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  perServingKcal  Float?
+  protein         Float?  fat      Float?  carbs  Float?
+  fiber           Float?  sugar    Float?  sodium Float?
+  computedAt      DateTime @default(now())
+  missingFoodIds  BigInt[] <span class="cm">// 未匹配食材库的项目（标黄清单）</span>
+}
+
+model RecipeCategory { id BigInt @id @default(autoincrement()) name String recipes Recipe[] @relation("RecipeCategories") @@unique([name]) }
+model RecipeTag      { id BigInt @id @default(autoincrement()) name String recipes Recipe[] @relation("RecipeTags")      @@unique([name]) }
+model RecipeTool     { id BigInt @id @default(autoincrement()) name String recipes Recipe[] @relation("RecipeTools")     @@unique([name]) }
+
+<span class="cm">// ============ 饮食 ============</span>
+model MealLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt
+  date      DateTime @db.Date
+  mealType  String   <span class="cm">// breakfast / lunch / dinner / snack</span>
+  recipeId  BigInt?   <span class="cm">// 二选一：按菜谱</span>
+  servings  Float?
+  foodId    BigInt?   <span class="cm">// 或按食材克重</span>
+  grams     Float?
+  kcal      Float?    protein Float?  fat Float?  carbs Float? <span class="cm">// 快照（删菜谱不影响历史）</span>
+  note      String?
+  source    String   @default("manual") <span class="cm">// manual / voice / photo / ai</span>
+  deletedAt DateTime?
+  @@index([userId, date])
+}
+
+model MealPlan {
+  id          BigInt @id @default(autoincrement())
+  householdId BigInt
+  entries     MealPlanEntry[]
+}
+
+model MealPlanEntry {
+  id        BigInt   @id @default(autoincrement())
+  planId    BigInt
+  plan      MealPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  mealType  String
+  recipeId  BigInt?
+  note      String?
+  @@unique([planId, date, mealType])
+}
+
+model ShoppingList {
+  id          BigInt @id @default(autoincrement())
+  householdId BigInt
+  name        String
+  items       ShoppingItem[]
+}
+
+model ShoppingItem {
+  id          BigInt   @id @default(autoincrement())
+  listId      BigInt
+  list        ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  foodId      BigInt?
+  label       String
+  quantity    Float?
+  unitId      BigInt?
+  shelfGroup  String?   <span class="cm">// 蔬果/肉蛋/乳制品/调味/冷冻/日用品</span>
+  checked     Boolean  @default(false)
+  checkedAt   DateTime?
+  checkedBy   BigInt?
+  order       Int
+  sourceRecipeIds BigInt[] <span class="cm">// 来自哪些菜谱（聚合追溯）</span>
+}
+
+model PantryItem {
+  id        BigInt    @id @default(autoincrement())
+  householdId BigInt
+  foodId    BigInt
+  quantity  Float
+  unitId    BigInt?
+  expireAt  DateTime? @db.Date
+  location  String?   <span class="cm">// 冷藏/冷冻/常温</span>
+}
+
+model WaterLog {
+  id     BigInt   @id @default(autoincrement())
+  userId BigInt
+  date   DateTime @db.Date
+  ml     Int
+  ts     DateTime @default(now())
+  @@index([userId, date])
+}
+
+<span class="cm">// ============ 女性健康 ============</span>
+model CycleLog {
+  id          BigInt    @id @default(autoincrement())
+  userId      BigInt
+  startDate   DateTime  @db.Date
+  endDate     DateTime? @db.Date
+  flow        String?   <span class="cm">// light / medium / heavy</span>
+  symptoms    String[]  <span class="cm">// ['腹痛','头痛','情绪波动']</span>
+  mood        String?
+  temperature Float?
+  @@index([userId, startDate])
+}
+
+model CyclePrediction {
+  userId         BigInt   @id
+  avgCycleLength Float?
+  nextStart      DateTime? @db.Date
+  fertileWindow  Json?     <span class="cm">// {start, end}</span>
+  ovulation      DateTime? @db.Date
+  computedAt     DateTime  @default(now())
+}
+
+<span class="cm">// ============ 互动 ============</span>
+model DishRequest {
+  id          BigInt    @id @default(autoincrement())
+  requesterId BigInt
+  assigneeId  BigInt?
+  recipeId    BigInt?
+  description String?   @db.Text <span class="cm">// 一句话点菜</span>
+  status      String    @default("pending") <span class="cm">// pending/accepted/cooking/done/cancelled/deferred</span>
+  rating      Int?
+  review      String?   @db.Text
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  completedAt DateTime?
+}
+
+model Interaction {
+  id        BigInt   @id @default(autoincrement())
+  fromUser  BigInt
+  toUser    BigInt
+  type      String   <span class="cm">// message / like / checkin_cheer</span>
+  targetType String? targetId BigInt?
+  content   String?  @db.Text
+  createdAt DateTime @default(now())
+}
+
+model Goal {
+  id        BigInt @id @default(autoincrement())
+  userId    BigInt?  <span class="cm">// null = 共同目标</span>
+  householdId BigInt?
+  type      String   <span class="cm">// workout_count / streak / weight ...</span>
+  target    Json
+  period    String   <span class="cm">// weekly / monthly</span>
+}
+
+model Streak {
+  userId     BigInt @id
+  type       String @default("any_activity")
+  currentDays Int   @default(0)
+  longestDays Int   @default(0)
+  lastDate   DateTime? @db.Date
+}
+
+<span class="cm">// ============ AI ============</span>
+model AiConversation {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt
+  title     String?
+  messages  AiMessage[]
+  createdAt DateTime @default(now())
+}
+
+model AiMessage {
+  id             BigInt @id @default(autoincrement())
+  conversationId BigInt
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String  <span class="cm">// user / assistant / tool</span>
+  content        String  @db.Text
+  toolCalls      Json?   <span class="cm">// 工具调用记录</span>
+  createdAt      DateTime @default(now())
+}
+
+model AiProviderConfig {  <span class="cm">// 8.6 大模型配置页</span>
+  id          BigInt  @id @default(autoincrement())
+  userId      BigInt
+  purpose     String  <span class="cm">// chat / vision / stt / embedding</span>
+  provider    String  <span class="cm">// openai / anthropic / deepseek / qwen / zhipu / moonshot / ollama / custom</span>
+  baseUrl     String
+  apiKeyEnc   String  <span class="cm">// AES-256-GCM 加密，密钥在 APP_ENCRYPTION_KEY 环境变量</span>
+  model       String
+  temperature Float   @default(0.7)
+  maxTokens   Int     @default(4096)
+  isDefault   Boolean @default(false)
+  enabled     Boolean @default(true)
+  createdAt   DateTime @default(now())
+}
+
+<span class="cm">// pgvector 在 Prisma 之外用原生 SQL：CREATE EXTENSION vector;</span>
+<span class="cm">// embedding 表：id, owner_type(recipe/food/workout), owner_id, embedding vector(1536), content_text</span>
+
+<span class="cm">// ============ 通用 ============</span>
+model Attachment {
+  id        BigInt @id @default(autoincrement())
+  userId    BigInt?
+  s3Key     String @unique
+  mime      String
+  sizeBytes Int
+  width     Int?     height Int?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt
+  type      String   <span class="cm">// train_remind / cycle / water / dish_request / pantry_expire</span>
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {  <span class="cm">// AI 改数据可回溯、可撤销（8.2 安全护栏）</span>
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt
+  actor      String   @default("user") <span class="cm">// user / ai</span>
+  tableName  String
+  recordId   BigInt
+  action     String   <span class="cm">// insert / update / delete</span>
+  beforeData Json?
+  afterData  Json?
+  undone     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  @@index([userId, createdAt])
+}
+
+model ImportBatch {  <span class="cm">// 9.3 导入可追溯</span>
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt
+  filename    String
+  adapter     String   <span class="cm">// mifitness_sport / mifitness_fitness / mifitness_daily / ...</span>
+  totalRows   Int
+  inserted    Int
+  skipped     Int
+  durationMs  Int
+  createdAt   DateTime @default(now())
+}</code></pre>
+<h3>7.3 设计要点</h3>
+<ul>
+<li><strong>JSONB 用于不定长结构</strong>：<code>hr_zones</code>、<code>route_geojson</code>、<code>symptoms[]</code>、<code>tool_calls</code>、<code>girths</code>。</li>
+<li><strong><code>food</code> 统一承载"食材 + 包装食品"</strong>，用 <code>category</code>/<code>barcode</code> 区分。</li>
+<li><strong>幂等去重键</strong>全部落为唯一约束：<code>WorkoutSession(userId,startAt,sportType)</code>、<code>HealthSample(userId,deviceId,metric,ts)</code>、<code>BodyMeasurement(userId,date)</code>、<code>DailySummary(userId,date)</code>。</li>
+<li><strong><code>health_sample</code> 按月分区</strong>（<code>PARTITION BY RANGE (ts)</code>，原生 SQL 建）；221 万行对 Postgres 是小量级。</li>
+<li><strong>软删除 + 审计</strong>：AI 会改数据，<code>audit_log</code> 必须能回滚；关键表带 <code>deletedAt</code>。</li>
+<li><strong>快照字段</strong>：<code>MealLog</code> 的 kcal/protein/fat/carbs 是录入时快照，删改菜谱不影响历史。</li>
+</ul>
+</section>
+<hr class="sep">
+<!-- ==================== 8 AI ==================== -->
+<section id="s8">
+<h2><span class="no">8</span>AI 能力设计</h2>
+<h3>8.1 三层能力</h3>
+<table>
+<tr><th>层</th><th>能力</th><th>实现</th></tr>
+<tr><td>对话层</td><td>打字/语音聊天、多轮上下文、流式输出</td><td>Vercel AI SDK + LLM API（<code>streamText</code>）</td></tr>
+<tr><td>工具层</td><td>读写全部数据</td><td>Function Calling（工具定义见 8.2）</td></tr>
+<tr><td>知识层</td><td>检索全部内容（菜谱/食材/记录）</td><td>pgvector RAG + 结构化查询</td></tr>
+</table>
+<h3>8.2 工具清单（Function Calling，<code>packages/ai/tools.ts</code>）</h3>
+<pre><code><span class="cm">// 【读】10 个</span>
+get_profile()                        <span class="cm">// 个人档案与目标</span>
+get_daily_summary(date)              <span class="cm">// 当日步数/消耗/睡眠</span>
+query_workouts(from, to, sport?)     <span class="cm">// 查询运动记录</span>
+get_nutrition_summary(date)          <span class="cm">// 当日营养摄入汇总</span>
+search_recipes(query, tags?)         <span class="cm">// 检索菜谱（RAG + 结构化混合）</span>
+search_foods(query)                  <span class="cm">// 检索食材库（pg_trgm + 别名）</span>
+get_pantry(expiringSoon?)            <span class="cm">// 库存/临期</span>
+get_cycle_info()                     <span class="cm">// 经期状态与预测（⚠️ 需用户授权该模块可见）</span>
+analyze_trend(metric, period)        <span class="cm">// 趋势分析（体重/热量缺口）</span>
+get_records()                        <span class="cm">// 个人纪录</span>
+
+<span class="cm">// 【写】11 个 —— 全部走「预览确认」护栏</span>
+log_workout({sportType, startAt, durationS, distanceKm?, avgHr?, calories?, notes?})
+log_exercise_sets({sessionId, exerciseId, sets: [{weightKg, reps, rir?, restS?}]})
+log_meal({date, mealType, recipeId?|foodId?, servings?|grams?})
+add_food_to_library({name, kcal100g, protein100g, fat100g, carbs100g, ...})
+create_recipe({name, servings, ingredients: [...], steps: [...]})
+add_to_shopping_list({items: [{label, quantity?, unit?}]})
+update_pantry({foodId, quantity, action: 'add'|'consume'})
+create_dish_request({recipeId?|description})
+log_cycle({startDate, endDate?, flow?, symptoms?})
+set_goal({type, target, period})
+update_plan({planId, changes})
+
+<span class="cm">// 【生成】3 个</span>
+generate_recipe({ingredients: [...], constraints?})  <span class="cm">// 按现有食材生成菜谱</span>
+generate_workout_plan({goal, daysPerWeek, equipment}) <span class="cm">// 生成训练计划草案</span>
+generate_report({period: 'week'|'month'})            <span class="cm">// 周报/月报</span></code></pre>
+<h4>工具参数 Schema 示例（zod → JSON Schema，AI SDK <code>tool()</code> 直用）</h4>
+<pre><code><span class="kw">import</span> { tool } <span class="kw">from</span> <span class="st">'ai'</span>;
+<span class="kw">import</span> { z } <span class="kw">from</span> <span class="st">'zod'</span>;
+
+<span class="kw">export const</span> logMeal = tool({
+  description: <span class="st">'记录一餐。用户说"我午饭吃了番茄炒蛋和一碗米饭"时调用。'</span>,
+  parameters: z.object({
+    date: z.string().regex(<span class="st">/^\d{4}-\d{2}-\d{2}$/</span>).describe(<span class="st">'YYYY-MM-DD，默认今天'</span>),
+    mealType: z.enum([<span class="st">'breakfast'</span>,<span class="st">'lunch'</span>,<span class="st">'dinner'</span>,<span class="st">'snack'</span>]),
+    items: z.array(z.object({
+      foodName: z.string().describe(<span class="st">'食材或菜名，先 search_foods 匹配'</span>),
+      grams: z.number().positive().optional(),
+      servings: z.number().positive().optional(),
+      recipeId: z.number().int().optional(),
+    })).min(1),
+  }),
+  <span class="cm">// execute 不落库：返回"预览卡片"，前端确认按钮才调 confirm_log_meal 落库</span>
+  execute: <span class="kw">async</span> (args) =&gt; buildPreview(<span class="st">'log_meal'</span>, args),
+});</code></pre>
+<blockquote class="danger"><strong>安全护栏（强制）</strong>：① 所有写操作先返回<strong>预览确认</strong>，用户点确认后才落库；② 全部变更写 <code>audit_log</code>（before/after 快照），支持"撤销上一步"；③ 读工具按 <code>profile.visibility</code> 过滤——伴侣的数据若设为私有，AI 对另一人也<strong>不可见</strong>。</blockquote>
+<h3>8.3 语音</h3>
+<ul>
+<li><strong>输入</strong>：Web 用 Web Speech API（免费即时）；移动端用原生语音识别或 Whisper。</li>
+<li><strong>输出</strong>：TTS 播报（可选人格音色）。</li>
+<li><strong>场景</strong>：做饭时手上是油 → 语音问"下一步放多少盐"。</li>
+</ul>
+<h3>8.4 视觉（拍照识别）</h3>
+<p>见 3.5。一次多模态调用 + 食材库匹配 + 多轮确认；关键是<strong>食材库优先 + 可修正闭环</strong>。交互照搬 Mealie 解析向导四步状态机（4.9.5）。</p>
+<h3>8.5 个性化记忆</h3>
+<ul><li>用户偏好（口味、忌口、过敏、训练习惯）存 <code>profile.aiMemory</code>（JSONB）；每次对话注入相关记忆。</li></ul>
+<h3>8.6 大模型接入配置页面（<code>/settings/ai</code>）</h3>
+<blockquote><strong>决策：不在代码里硬编码任何 API Key。</strong>所有接入信息用户在设置页自填、自改、随时换。</blockquote>
+<table>
+<tr><th>字段</th><th>说明</th><th>示例</th></tr>
+<tr><td>用途分配</td><td>对话 / 视觉识别 / 语音转写 / 文本嵌入，分别选服务商</td><td>—</td></tr>
+<tr><td>服务商</td><td>预设 + 自定义：OpenAI / Anthropic / DeepSeek / 阿里通义 / 智谱 / Moonshot / 本地 Ollama / 自定义</td><td>—</td></tr>
+<tr><td>Base URL</td><td>API 端点（自定义时必填）</td><td><code>https://api.deepseek.com/v1</code></td></tr>
+<tr><td>API Key</td><td>密码框，保存后只显示后四位</td><td><code>sk-****</code></td></tr>
+<tr><td>模型名</td><td>按用途分别填</td><td>对话 <code>deepseek-chat</code>；视觉 <code>qwen-vl-max</code></td></tr>
+<tr><td>温度 / 最大 token</td><td>可选，默认 0.7 / 4096</td><td>—</td></tr>
+<tr><td>启用开关</td><td>单独控制每配置生效</td><td>—</td></tr>
+</table>
+<ul>
+<li><strong>功能按钮</strong>：测试连接（发最小请求返回延迟）/ 保存 / 设为默认 / 删除；多配置并存按用途分配（如对话 DeepSeek 省钱、视觉通义 VL）。</li>
+<li><strong>存储安全</strong>：表 <code>ai_provider_config</code>；Key 用 <strong>AES-256-GCM</strong> 加密，主密钥来自环境变量 <code>APP_ENCRYPTION_KEY</code>（不入库不进 Git）；前端只显示掩码；<strong>所有 AI 调用经服务端转发，Key 不下发浏览器</strong>。</li>
+<li><strong>未配置降级</strong>：AI 入口显示「尚未配置大模型，点此前往设置」；其余功能<strong>不依赖 AI 照常可用</strong>。</li>
+</ul>
+<h3>8.7 REST API 端点总表（Next.js Route Handlers，<code>apps/web/src/app/api/</code>）</h3>
+<table>
+<tr><th>端点</th><th>方法</th><th>说明</th></tr>
+<tr><td><code>/api/auth/*</code></td><td>*</td><td>better-auth 挂载</td></tr>
+<tr><td><code>/api/profile</code></td><td>GET/PUT</td><td>档案读写；PUT 后重算 TDEE 目标</td></tr>
+<tr><td><code>/api/profile/tdee</code></td><td>GET</td><td>BMR/TDEE/宏量目标实时计算（公式 3.2 B2）</td></tr>
+<tr><td><code>/api/body/measurements</code></td><td>GET/POST</td><td>体重围度；POST 幂等（userId+date upsert）</td></tr>
+<tr><td><code>/api/daily-summary</code></td><td>GET</td><td>?from&to 日聚合查询</td></tr>
+<tr><td><code>/api/workouts</code></td><td>GET/POST</td><td>运动记录列表（?from&to&sport&page）/ 新建</td></tr>
+<tr><td><code>/api/workouts/[id]</code></td><td>GET/PUT/DELETE</td><td>详情（含 entries→sets 嵌套）/ 编辑 / 软删</td></tr>
+<tr><td><code>/api/workouts/import</code></td><td>POST</td><td>文件导入（multipart，adapter 自动识别，见第 9 章）</td></tr>
+<tr><td><code>/api/workouts/stats</code></td><td>GET</td><td>统计聚合（?metric&period&sport）</td></tr>
+<tr><td><code>/api/exercises</code></td><td>GET</td><td>动作库检索（?q&category&muscles&equipment，pg_trgm）</td></tr>
+<tr><td><code>/api/plans</code>、<code>/api/plans/[id]</code></td><td>CRUD</td><td>训练计划；POST <code>/api/plans/[id]/project</code> 日历投影</td></tr>
+<tr><td><code>/api/records</code></td><td>GET</td><td>个人纪录（按动作分组）</td></tr>
+<tr><td><code>/api/foods</code></td><td>GET/POST</td><td>食材库检索（?q 含别名）/ 新建（含别名、换算）</td></tr>
+<tr><td><code>/api/foods/barcode/[code]</code></td><td>GET</td><td>先查本地 → 未命中代理 OFF API</td></tr>
+<tr><td><code>/api/recipes</code></td><td>GET/POST</td><td>菜谱库（?q&category&tag&page&sort）</td></tr>
+<tr><td><code>/api/recipes/[slug]</code></td><td>GET/PUT/DELETE</td><td>详情（含营养物化结果）</td></tr>
+<tr><td><code>/api/recipes/import/url</code></td><td>POST</td><td>网页抓取（转发 sidecar <code>/scrape</code>）</td></tr>
+<tr><td><code>/api/recipes/import/photo</code></td><td>POST</td><td>拍照识别（多模态，走 3.5 流水线）</td></tr>
+<tr><td><code>/api/recipes/[slug]/scale</code></td><td>GET</td><td>?servings=N 份量缩放重算（use-scaled-amount 逻辑）</td></tr>
+<tr><td><code>/api/meal-logs</code></td><td>GET/POST</td><td>饮食日志（?date）</td></tr>
+<tr><td><code>/api/meal-logs/copy</code></td><td>POST</td><td>"和昨天一样"快捷复制</td></tr>
+<tr><td><code>/api/mealplan</code></td><td>GET/POST</td><td>备餐计划（?week=YYYY-Www）</td></tr>
+<tr><td><code>/api/mealplan/shopping-list</code></td><td>POST</td><td>按周生成购物清单（聚合合并）</td></tr>
+<tr><td><code>/api/shopping-lists/[id]</code></td><td>GET/PUT</td><td>清单；条目勾选 PATCH <code>/api/shopping-items/[id]</code></td></tr>
+<tr><td><code>/api/pantry</code></td><td>GET/POST/PUT</td><td>库存；?expiring=7 临期</td></tr>
+<tr><td><code>/api/water</code></td><td>GET/POST</td><td>饮水（?date）</td></tr>
+<tr><td><code>/api/cycle</code></td><td>GET/POST</td><td>经期记录；GET 含预测</td></tr>
+<tr><td><code>/api/dish-requests</code></td><td>GET/POST/PATCH</td><td>点菜状态机（F2）</td></tr>
+<tr><td><code>/api/ai/chat</code></td><td>POST</td><td>AI 对话（SSE 流式，挂 8.2 工具集）</td></tr>
+<tr><td><code>/api/ai/confirm</code></td><td>POST</td><td>写操作预览确认落库（护栏②）</td></tr>
+<tr><td><code>/api/ai/undo</code></td><td>POST</td><td>撤销上一步（audit_log 回放）</td></tr>
+<tr><td><code>/api/ai/config</code></td><td>GET/POST/DELETE</td><td>大模型配置（8.6）；POST <code>/api/ai/config/test</code> 测试连接</td></tr>
+<tr><td><code>/api/notifications</code></td><td>GET/PATCH</td><td>通知列表/已读</td></tr>
+<tr><td><code>/api/export</code></td><td>GET</td><td>全量导出 JSON/CSV（设计原则 3）</td></tr>
+<tr><td><code>/api/metrics</code></td><td>POST</td><td>Web Vitals 上报（11.12②）</td></tr>
+</table>
+<div class="callout impl">通用约定：列表接口统一 <code>{data:[], total, page, pageSize}</code>；写接口幂等键 <code>Idempotency-Key</code> 头（防弱网双击重复）；错误统一 <code>{error:{code,message}}</code>；全部写操作经过 zod 校验 + visibility 过滤。</div>
+</section>
+<hr class="sep">
+<!-- ==================== 9 导入 ==================== -->
+<section id="s9">
+<h2><span class="no">9</span>数据导入方案（小米 MiFitness）</h2>
+<h3>9.1 数据结构实况（已核实）</h3>
+<table>
+<tr><th>文件</th><th>行数</th><th>内容</th></tr>
+<tr><td><code>hlth_center_sport_record.csv</code></td><td>200</td><td><strong>运动记录</strong>（核心）</td></tr>
+<tr><td><code>hlth_center_fitness_data.csv</code></td><td><strong>221 万</strong></td><td>5 分钟粒度原始数据（心率/步数/站立…）</td></tr>
+<tr><td><code>hlth_center_aggregated_fitness_data.csv</code></td><td>8742</td><td>日聚合（calories/steps/sleep/stress/spo2/weight/pai…）</td></tr>
+<tr><td><code>user_fitness_profile.csv</code></td><td>1</td><td>档案（MaxHrm=200, DailyCalGoal=1000, DailyStepGoal=10000, InitialWeight=67kg）</td></tr>
+<tr><td><code>sport_track_data.csv</code> / <code>running_route_record.csv</code></td><td>空</td><td>GPX 轨迹（本份导出无数据）</td></tr>
+</table>
+<h3>9.2 运动记录字段映射（实际出现的类型：strength_training×128 / climbing_machine×58 / rope_skipping×6 / outdoor_running×5 / mixed_aerobics×2）</h3>
+<table>
+<tr><th>MiFitness 字段（JSON 内）</th><th>含义</th><th>映射到</th></tr>
+<tr><td><code>sport_type</code> / <code>Category</code></td><td>运动类型码</td><td><code>workout_session.sport_type</code></td></tr>
+<tr><td><code>start_time</code> / <code>end_time</code></td><td>起止时间戳</td><td><code>start_at</code> / <code>end_at</code></td></tr>
+<tr><td><code>duration</code></td><td>时长（秒）</td><td><code>duration_s</code></td></tr>
+<tr><td><code>calories</code> / <code>total_cal</code></td><td>主动/总卡路里</td><td><code>calories</code> / <code>total_calories</code></td></tr>
+<tr><td><code>avg_hrm</code> / <code>max_hrm</code> / <code>min_hrm</code></td><td>心率</td><td><code>avg_hr</code> / <code>max_hr</code> / <code>min_hr</code></td></tr>
+<tr><td><code>hrm_warm_up_duration</code> 等 5 个</td><td>心率区间时长</td><td><code>hr_zones.{warmup,fat_burn,aerobic,anaerobic,extreme}</code></td></tr>
+<tr><td><code>train_effect</code></td><td>训练效果</td><td><code>train_effect</code></td></tr>
+<tr><td><code>aerobic/anaerobic_train_effect_level</code></td><td>效果等级</td><td>对应字段</td></tr>
+<tr><td><code>train_load</code> / <code>train_load_level</code></td><td>训练负荷</td><td><code>train_load</code> / <code>train_load_level</code></td></tr>
+<tr><td><code>recover_time</code></td><td>建议恢复（小时）</td><td><code>recover_hours</code></td></tr>
+<tr><td><code>timezone</code></td><td>时区偏移</td><td><code>timezone</code>（9.4）</td></tr>
+</table>
+<h3>9.3 导入策略：全量入库 + 幂等去重</h3>
+<blockquote>所有 CSV <strong>全量入库</strong>，不做有损聚合。<code>daily_summary</code> 由原始数据<strong>物化生成</strong>而非替代——原始 5 分钟粒度全保留。重复导入<strong>静默忽略重复行</strong>。</blockquote>
+<table>
+<tr><th>数据</th><th>目标表</th><th>去重键</th></tr>
+<tr><td><code>sport_record.csv</code></td><td><code>workout_session</code></td><td><code>(user_id, start_at, sport_type)</code></td></tr>
+<tr><td><code>fitness_data.csv</code></td><td><code>health_sample</code></td><td><code>(user_id, device_id, metric, ts)</code></td></tr>
+<tr><td><code>aggregated_fitness_data.csv</code></td><td><code>health_sample</code>（metric=<code>daily.*</code>）</td><td>同上</td></tr>
+<tr><td>weight/body 数据</td><td><code>body_measurement</code></td><td><code>(user_id, date)</code></td></tr>
+</table>
+<ul>
+<li>统一 <code>INSERT ... ON CONFLICT DO NOTHING</code>。</li>
+<li>每批记 <code>import_batch</code>：批次号、文件名、总行数、<strong>新增数</strong>、<strong>跳过数</strong>、耗时。</li>
+<li>全程<strong>幂等</strong>：同一文件导 10 次 = 导 1 次。</li>
+</ul>
+<h3>9.4 性能与时区要点（关键！）</h3>
+<ul>
+<li>用 PostgreSQL <strong><code>COPY</code></strong> 批量灌入；先 <code>COPY</code> 到临时表 → <code>INSERT ... ON CONFLICT DO NOTHING</code> 合并；每 5–10 万行一个事务。</li>
+<li><strong>时区</strong>：<code>timezone: 32</code> 表示 UTC+8（<strong>以 15 分钟为单位</strong>，32 × 15min = 8h）。必须用该字段换算，<strong>不要用系统时区</strong>，否则时间整体偏移。</li>
+<li><strong>字段全保留</strong>：<code>Value</code> JSON 原样存 <code>jsonb</code>。</li>
+<li><strong>适配器接口</strong>：预留 Apple Health(XML) / Google Fit(JSON) / Strava(API) / 华为运动健康，统一转 <code>workout_session</code> + <code>health_sample</code>。</li>
+<li>221 万行 ≈ 几十 MB，服务器本地导入，不走网络传大文件。</li>
+</ul>
+</section>
+<hr class="sep">
+<!-- ==================== 10 部署 ==================== -->
+<section id="s10">
+<h2><span class="no">10</span>部署与运维</h2>
+<h3>10.1 服务器（已定）：阿里云 ECS 中国大陆，2vCPU/2GiB/40GiB ESSD/3Mbps/包年包月/已开 Swap</h3>
+<h4>内存预算（2 GiB）</h4>
+<table>
+<tr><th>服务</th><th>内存（估）</th></tr>
+<tr><td>Next.js（Node 生产）</td><td>200–400 MB</td></tr>
+<tr><td>PostgreSQL 16（调优后）</td><td>150–300 MB</td></tr>
+<tr><td>Python sidecar（按需）</td><td>100–150 MB</td></tr>
+<tr><td>Caddy</td><td>20–30 MB</td></tr>
+<tr><td>系统 + Docker</td><td>200–300 MB</td></tr>
+<tr><td><strong>合计</strong></td><td><strong>约 0.7–1.2 GB</strong>（Swap 建议 2–4 GB）</td></tr>
+</table>
+<h4>针对 2C2G 的 6 条关键调整</h4>
+<ol>
+<li><strong>PostgreSQL 调优</strong>：<code>shared_buffers=256MB; effective_cache_size=768MB; work_mem=4MB; maintenance_work_mem=64MB; max_connections=20</code></li>
+<li><strong>不用 MinIO</strong>——图片存本地磁盘 Caddy 托管，或 Cloudflare R2（免费额度内）。</li>
+<li><strong>省掉 Redis</strong>——队列用 <code>pg-boss</code>。</li>
+<li><strong>Python sidecar 按需启停</strong>——<code>docker compose --profile scraper up</code>。</li>
+<li>⚠️ <strong>绝不在服务器上构建</strong>——<code>next build</code> 在 2C2G 极易 OOM；本地/CI 构建镜像推送。</li>
+<li><strong>只跑必要容器</strong>——pgAdmin 等管理工具不上生产。</li>
+</ol>
+<h4>带宽（3 Mbps ≈ 375 KB/s）——最大瓶颈</h4>
+<ul>
+<li>手机端<strong>先压缩再传</strong>（≤500 KB，见 11.12①）。</li>
+<li>图片一律 WebP/AVIF，长边 ≤1600px。</li>
+<li>静态资源走 CDN/对象存储，别占服务器带宽。</li>
+<li>MiFitness 大 CSV 在服务器本地导入。</li>
+</ul>
+<h4>磁盘（40 GiB）</h4>
+<ul><li>数据库几十 MB 几年无忧；图片按 300KB/张可存约 10 万张；配定期清理与备份。</li></ul>
+<h4>中国大陆节点</h4>
+<ul><li>域名需<strong>备案</strong>才能用 80/443；未备案只能 IP + 非标准端口。建议备案一个域名配 Caddy 自动 HTTPS；不想备案可换香港/新加坡节点。</li></ul>
+<h3>10.2 Docker Compose 服务清单</h3>
+<pre><code>caddy          <span class="cm">反向代理 + 自动 HTTPS + 静态文件托管</span>
+app            <span class="cm">Next.js 应用（web + api 同一容器）</span>
+postgres       <span class="cm">PostgreSQL 16 + pgvector + pg_trgm</span>
+recipe-parser  <span class="cm">Python sidecar（--profile scraper 按需启动）</span></code></pre>
+<h3>10.3 运维要点</h3>
+<ul>
+<li><strong>自动备份</strong>：每天 <code>pg_dump</code> + 图片目录打包 → 对象存储，保留 30 天；<strong>每月恢复演练</strong>。</li>
+<li><strong>监控</strong>：Uptime Kuma + <code>docker stats</code>；加内存告警（2G 易吃紧）+ Swap 使用告警。</li>
+<li><strong>密钥</strong>：<code>.env</code> 不进 Git；大模型 Key 数据库加密（8.6）；<code>APP_ENCRYPTION_KEY</code> 放环境变量。</li>
+<li><strong>更新流程</strong>：本地构建 → 推镜像 → <code>docker compose pull && docker compose up -d</code>。</li>
+<li><strong>成本</strong>：服务器 ¥60–120/月 + 大模型 ¥10–50/月 + 域名 ¥50/年 ≈ <strong>¥100/月以内</strong>。</li>
+</ul>
+<h3>10.4 升配建议</h3>
+<p>跑吃力时（尤其上 3D 或图片积累多）<strong>优先升 2C4G</strong>（阿里云在线升配），比改架构划算。</p>
+</section>
+<hr class="sep">
+<!-- ==================== 11 前端设计体系 ==================== -->
+<section id="s11">
+<h2><span class="no">11</span>前端设计体系（高级 · 企业级 · 流畅）</h2>
+<blockquote>本章定义前端<strong>底线标准</strong>：不是练手水平，是能直接上线的企业级。所有标准<strong>可度量、可验收</strong>。总纲：浅色内容流为主（企业级）+ 深色 3D 舞台点缀（高级感）+ motion 微交互（流畅感）。</blockquote>
+<h3>11.1 设计语言：双表面</h3>
+<table>
+<tr><th></th><th><strong>内容表面</strong>（默认，占 95%）</th><th><strong>叙事表面</strong>（受限，只允许 3 处）</th></tr>
+<tr><td>用在哪</td><td>所有页面正文</td><td>首页主卡、烹饪模式、运动页顶部卡</td></tr>
+<tr><td>底色</td><td>浅灰 <code>#F4F6F8</code>（<code>--c-canvas</code>）</td><td>深色渐变 / <code>--c-surface-deep</code></td></tr>
+<tr><td>容器</td><td>纯白 + 大圆角(20px) + 极弱多层阴影</td><td>深色渐变 + 内发光（<code>--sh-glow</code>）</td></tr>
+<tr><td>允许放什么</td><td>卡片、列表、图表、表单、正文</td><td><strong>只放数字、短标签、3D 画布</strong>；禁止正文段落、禁止表单</td></tr>
+<tr><td>与邻接关系</td><td>—</td><td>深卡上下必须有 16px 浅底间隔，<strong>不与其他深卡相邻</strong></td></tr>
+</table>
+<blockquote>一句话：<strong>深色是"舞台"，不是"页面"</strong>。</blockquote>
+<h3>11.2 设计令牌（Design Tokens，含具体数值——实现时照抄到 globals.css）</h3>
+<pre><code>:root {
+  <span class="cm">/* 字阶（全部 clamp 流式；单页最多 7 个层级） */</span>
+  --fs-100: 0.8125rem;              <span class="cm">/* 13px 元信息 */</span>
+  --fs-200: 0.875rem;               <span class="cm">/* 14px 正文 */</span>
+  --fs-300: 1rem;                   <span class="cm">/* 16px 卡标题 */</span>
+  --fs-400: 1.125rem;               <span class="cm">/* 18px 区块标题 */</span>
+  --fs-500: 1.5rem;                 <span class="cm">/* 24px 页标题 */</span>
+  --fs-num: clamp(1.75rem, 4vw, 2.75rem);   <span class="cm">/* 28–44px 大数字 */</span>
+  --fs-hero: clamp(3.5rem, 8vw, 7.25rem);   <span class="cm">/* 56–116px 叙事表面巨数 */</span>
+
+  <span class="cm">/* 圆角（只有 4 个） */</span>
+  --r-sm: 6px;  --r-md: 12px;  --r-lg: 20px;  --r-pill: 999px;
+
+  <span class="cm">/* 间距（4 的倍数阶梯） */</span>
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 72px; --sp-9: 112px;
+
+  <span class="cm">/* 阴影（只有 3 级：多层低透明度叠加 + 1px 发丝环；禁止单层重阴影） */</span>
+  --sh-1: 0 0 0 1px rgba(16,24,40,.04), 0 1px 2px rgba(16,24,40,.06);
+  --sh-2: 0 0 0 1px rgba(16,24,40,.04), 0 2px 4px rgba(16,24,40,.05), 0 8px 16px rgba(16,24,40,.06);
+  --sh-3: 0 0 0 1px rgba(16,24,40,.05), 0 4px 8px rgba(16,24,40,.06), 0 16px 32px rgba(16,24,40,.08);
+  --sh-glow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 40px rgba(59,130,246,.15);
+
+  <span class="cm">/* 颜色（浅色内容表面；深色表面另设 --c-surface-deep 系列） */</span>
+  --c-canvas: #F4F6F8;  --c-card: #FFFFFF;
+  --c-ink: #1A2230;  --c-ink-2: #4A5568;  --c-ink-3: #8A94A6;
+  --c-accent: #2A4C7D; --c-accent-2: #3B82F6;
+  --c-intake: #307916;  <span class="cm">/* 绿=摄入 */</span>
+  --c-burn:   #3B82F6;  <span class="cm">/* 蓝=运动 */</span>
+  --c-key:    #8B5CF6;  <span class="cm">/* 紫=重点 */</span>
+  --c-kcal:   #F59E0B;  <span class="cm">/* 橙=热量 */</span>
+  --c-danger: #E63946;
+  --c-surface-deep: #111826;  --c-surface-deep-2: #1A2334;
+  --ring-focus: #3B82F6;
+
+  <span class="cm">/* 动效（motion 之外的 CSS 部分） */</span>
+  --d-fast: 120ms; --d-med: 240ms; --d-slow: 400ms;
+  --ease-out: cubic-bezier(.22,1,.36,1);  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+
+  <span class="cm">/* 触控 */</span>
+  --tap-min: 44px;
+
+  <span class="cm">/* 层级 */</span>
+  --z-base: 0; --z-3d: 0; <span class="cm">/* 3D canvas 在 base（16.4①：舞台层不是浮层层） */</span>
+  --z-sticky: 10; --z-drawer: 40; --z-modal: 50; --z-toast: 60;
+}
+[data-theme="dark"] { <span class="cm">/* 深色主题变量整套覆盖（FitTrackee colors-dark.scss 可直接搬，含 --map-filter: invert(1) hue-rotate(180deg)） */</span> }</code></pre>
+<table>
+<tr><th>规则</th><th>约束</th></tr>
+<tr><td>数字</td><td>大字号 + 600/700 字重 + <code>tabular-nums</code>；<strong>单位与分母永远降一级字号</strong>（<code>1854</code> 大 + <code>千卡</code> 小 + <code>/1654</code> 更小更灰）；列表内右对齐</td></tr>
+<tr><td>卡片三件套</td><td>白底 + <code>--r-lg</code>(20) + <code>--sp-4</code>(16) 内边距 + <code>--sp-3</code>(12) 卡间距</td></tr>
+<tr><td>图标</td><td><code>lucide-react</code> stroke 1.5；列表 16 / 正文 20 / 空态 28；<strong>必须与文字标签成对，禁止纯图标入口</strong></td></tr>
+<tr><td>区块间距</td><td>桌面 48 / 平板 32 / 手机 24</td></tr>
+<tr><td>禁令</td><td>只允许用令牌，<strong>禁止裸写 px / 颜色 / 阴影</strong>（练手与企业级的分水岭）</td></tr>
+</table>
+<h3>11.3 界面成熟度法则（14 条，从成熟健康 App 截图提炼）</h3>
+<table>
+<tr><th>#</th><th>法则</th><th>落地</th></tr>
+<tr><td>1</td><td>浅底+纯白卡+大圆角+极弱阴影建立层级，不用重边框/深分割线</td><td>令牌收口</td></tr>
+<tr><td>2</td><td>一切信息装进卡片，卡内再分区（主数字/次级指标/操作区）</td><td>主指标卡拆"摄入/消耗"两列子卡</td></tr>
+<tr><td>3</td><td>字号层级拉得极开（巨数 44–56 → 元信息 12–13）</td><td>字号种类 ≤7</td></tr>
+<tr><td>4</td><td>单位与分母永远降一级</td><td>统一 <code>NumberStat</code> 组件</td></tr>
+<tr><td>5</td><td>每个指标自带彩色小圆点图例（绿摄入/蓝运动/紫重点/橙热量）</td><td>宏量图例行行有</td></tr>
+<tr><td>6</td><td>进度三件套：环形(带起点圆点)/细条(2–4px 圆角)/折线(虚线网格+实心点+虚线预测)</td><td>animata ring-chart/donut-chart</td></tr>
+<tr><td>7</td><td>图标永远线性 + 与中文标签成对</td><td>禁止纯图标入口</td></tr>
+<tr><td>8</td><td>分类入口用真实食物照片，不用插画</td><td>菜谱封面/食材图</td></tr>
+<tr><td>9</td><td>渐变只用于"入口/推荐"卡，内容卡一律纯白</td><td>对应叙事表面白名单</td></tr>
+<tr><td>10</td><td>按钮层级固定：主=深色大胶囊(48–52 高)/次=白底描边/标签=浅色胶囊/禁用=浅灰；<strong>一屏一个主按钮</strong></td><td>写进 Button 组件规格</td></tr>
+<tr><td>11</td><td>首屏 4–5 个信息块（Tab+日期条+主指标卡+快捷入口+次级卡）</td><td>移动端首屏 ≥4 块（硬判据）</td></tr>
+<tr><td>12</td><td>元信息用 <code>·</code> 同行串联（<code>8分钟 · 28千卡</code>），不换行堆叠</td><td>统一 <code>MetaRow</code> 组件</td></tr>
+<tr><td>13</td><td>列表卡 = 左图+右文（图 96–110px 圆角方图 + 标题 + 元信息行 + 难度/星级）</td><td><code>RecipeRow</code>/<code>WorkoutCard</code></td></tr>
+<tr><td>14</td><td>底部弹层：顶部大圆角(32px) + 关闭×右上 + 大输入区 + 来源 chip + 贴键盘</td><td><code>Sheet</code>/记录弹层</td></tr>
+</table>
+<h3>11.4 六种状态与无障碍</h3>
+<table>
+<tr><th>状态</th><th>要求</th></tr>
+<tr><td>加载</td><td><strong>骨架屏</strong>（形状与真实内容一致），不整页白屏、不布局跳动</td></tr>
+<tr><td>空</td><td>一句说明 + <strong>一个主操作按钮</strong>（"还没有菜谱 → 新建/导入"）</td></tr>
+<tr><td>错误</td><td>说清"哪一步失败" + <strong>可重试按钮</strong>；不暴露堆栈/字段名</td></tr>
+<tr><td>离线/PWA</td><td>顶部条 + 只读缓存内容；不发请求</td></tr>
+<tr><td>极端数值</td><td>0 / 超目标 200% / 五位数 / 负数：进度条与数字不溢出不错位</td></tr>
+<tr><td>超长中文</td><td>菜名 20 字、食材名 15 字：<strong>优先减少信息项，不截断</strong></td></tr>
+</table>
+<p><strong>无障碍</strong>：正文对比度 ≥4.5:1、大字 ≥3:1；全部可点元素键盘可达（焦点环永不移除，<code>:focus-visible</code> + <code>outline: 2px solid var(--ring-focus)</code>）；弹层 Esc 可关、焦点不逃逸；尊重 <code>prefers-reduced-motion</code>。</p>
+<h3>11.5 动效系统（motion + Lenis）</h3>
+<blockquote>动画引擎 = <strong>motion（Framer Motion）+ Lenis</strong>；<strong>不引入 GSAP</strong>（与 motion 职责重叠，且 animata/magicui 全用 motion）。<code>motion/three</code> 把 MotionValue 直驱 R3F。</blockquote>
+<p><strong>全站唯一滚动进度对象</strong> <code>rail = { p, zone, local, velocity, dir }</code>：DOM 动效与 WebGL 共用同一进度值。<code>reduced-motion</code> 下不建 Lenis，直接原生滚动。</p>
+<table>
+<tr><th>API</th><th>用在哪</th></tr>
+<tr><td><code>useScroll</code> + <code>useTransform</code></td><td>详情页顶栏渐隐、卡路里环随滚动填充</td></tr>
+<tr><td><code>useSpring</code></td><td>数字滚动（NumberTicker）、环形进度、Dock 放大</td></tr>
+<tr><td><code>AnimatePresence</code></td><td>弹窗、Toast、Tab 切换、列表删除滑出</td></tr>
+<tr><td><code>layout</code> + <code>LayoutGroup</code></td><td>Tab 指示器滑动（<strong>只在小组件用</strong>）</td></tr>
+<tr><td><code>useInView</code> + <code>variants</code> + <code>staggerChildren</code></td><td>卡片/列表逐项进场（<code>once:true</code>）</td></tr>
+<tr><td><code>drag</code></td><td>底部抽屉、左滑删除（购物清单）</td></tr>
+</table>
+<h3>11.6 3D 增强体系（效果库概览，施工图见第 16 章）</h3>
+<table>
+<tr><th>层</th><th>定位</th><th>本项目代表效果</th></tr>
+<tr><td><strong>T0 基线</strong></td><td>让画面可信</td><td>影棚光场、柔化阴影、SMAA、材质库、实例化、6 种状态、统一时钟</td></tr>
+<tr><td><strong>T1 进阶</strong></td><td>一眼看出贵</td><td>Sparkles、Float、Outlines、Segments、Trail、Html 标签</td></tr>
+<tr><td><strong>T2 旗舰</strong></td><td>招牌</td><td>相机接力、拆解+幽灵数据；<del>帧序列</del>（⛔ 3Mbps 否决）、<del>流体/SSGI</del>（性能否决）</td></tr>
+</table>
+<h3>11.7 性能红线（硬约束）</h3>
+<table>
+<tr><th>指标</th><th>上限</th><th>说明</th></tr>
+<tr><td>首屏主 chunk（JS+CSS）</td><td>≤262KB gzip</td><td><strong>3D 运行时不进首屏</strong>（250 + Lenis/rail 12）</td></tr>
+<tr><td>3D 运行时分包</td><td>≤420KB gzip</td><td>首次进 3D 页才拉；3Mbps 目标 &lt;1.5s 出首帧</td></tr>
+<tr><td>同帧 rAF</td><td>≤1 个</td><td>所有自跑动画挂统一时钟</td></tr>
+<tr><td>移动端帧率</td><td>≥30fps（中端安卓真机）</td><td>连切 10 条路由堆增长 &lt;20MB</td></tr>
+<tr><td>Web Vitals</td><td>LCP ≤2.5s / INP ≤200ms / CLS ≤0.1</td><td>11.12②，超线自动降档</td></tr>
+</table>
+<p><strong>三档降级阶梯</strong>（<code>calm / standard / full</code>）：<code>auto</code> 启动时判一次设备能力（含软渲染识别，16.4④）后固定。降级顺序（掉帧先关→后关）：<code>体积蒸汽 → 焦散 → 反射台面 → 玻璃折射 → DOF → SSGI/SSR → 实时流体 → 帧序列</code>。<strong>永远不关</strong>：SMAA（或 MSAA 替代）、数据类效果（拆解/营养环/负荷曲面）。</p>
+<h3>11.8 禁止出现的「练手特征」（截图自查 12 条）</h3>
+<ol>
+<li>开发说明/字段名/枚举值出现在界面</li>
+<li>纯黑 <code>#000</code>/纯白 <code>#fff</code> 直写（必须走令牌）</li>
+<li>单层重阴影</li>
+<li>同页卡片内边距出现 3 种以上</li>
+<li>圆角不成体系（同层级不同圆角）</li>
+<li>纯图标入口无文字标签</li>
+<li>一屏多个等权主按钮</li>
+<li>数字非等宽、不右对齐、单位与数值同字号</li>
+<li>列表行高不一致/无分隔节奏</li>
+<li>加载时整页白屏或布局跳动</li>
+<li>只有 hover 才能看到的信息（手机看不到）</li>
+<li>触控目标 &lt; 44×44</li>
+</ol>
+<div class="callout accept"><strong>成熟度验收（9 条可跑判据）</strong>：① 字号 ≤7 且全来自 <code>--fs-*</code>；② 圆角只来自 4 个 <code>--r-*</code>；③ 卡片内边距 ≤2；④ 移动端首屏信息块 ≥4；⑤ 全部路由 0 console error；⑥ 无横向溢出；⑦ 触控 ≥44×44；⑧ 对比度 ≥4.5:1；⑨ 键盘可达。</div>
+<h3>11.9 路由表（App Router）</h3>
+<pre><code>src/app/
+├── (auth)/
+│   ├── login/                    <span class="cm">登录</span>
+│   └── register/                 <span class="cm">注册</span>
+├── (app)/
+│   ├── page.tsx                  <span class="cm">首页/今日概览（双表面：主卡 + 子卡）</span>
+│   ├── workouts/
+│   │   ├── page.tsx              <span class="cm">运动记录列表</span>
+│   │   ├── new/                  <span class="cm">新增运动（多步向导）</span>
+│   │   ├── [id]/                 <span class="cm">运动详情（图表 + 地图）</span>
+│   │   ├── import/               <span class="cm">导入（文件 / MiFitness CSV）</span>
+│   │   └── plans/                <span class="cm">训练计划</span>
+│   ├── nutrition/
+│   │   ├── page.tsx              <span class="cm">今日饮食日志</span>
+│   │   ├── diary/                <span class="cm">历史日志</span>
+│   │   └── targets/              <span class="cm">热量与宏量目标</span>
+│   ├── recipes/
+│   │   ├── page.tsx              <span class="cm">菜谱库</span>
+│   │   ├── [slug]/               <span class="cm">菜谱详情（含烹饪模式 ?cook=）</span>
+│   │   ├── new/                  <span class="cm">新建菜谱</span>
+│   │   └── import/{url,photo,bulk}/  <span class="cm">三种导入</span>
+│   ├── foods/                    <span class="cm">食材库管理</span>
+│   ├── mealplan/                 <span class="cm">备餐计划</span>
+│   ├── shopping/                 <span class="cm">购物清单</span>
+│   ├── pantry/                   <span class="cm">冰箱库存与保质期</span>
+│   ├── body/
+│   │   ├── page.tsx              <span class="cm">身体数据（体重/围度/曲线）</span>
+│   │   └── profile/              <span class="cm">个人档案</span>
+│   ├── cycle/                    <span class="cm">经期记录与预测</span>
+│   ├── dishes/                   <span class="cm">点菜（下单/接单）</span>
+│   ├── ai/                       <span class="cm">AI 助手对话</span>
+│   ├── stats/                    <span class="cm">综合统计</span>
+│   ├── me/                       <span class="cm">我的（资料/账号/数据导出，对应底部 Tab「我的」）</span>
+│   ├── tools/
+│   │   ├── calorie-calculator/   <span class="cm">← workout-cool 整目录拷贝</span>
+│   │   └── bmi-calculator/       <span class="cm">← workout-cool</span>
+│   └── settings/
+│       ├── page.tsx              <span class="cm">设置</span>
+│       └── ai/                   <span class="cm">AI 接入配置（8.6）</span>
+└── api/                          <span class="cm">见 8.7 端点总表</span></code></pre>
+<h3>11.10 底部导航（移动端 6 Tab）</h3>
+<table>
+<tr><th>Tab</th><th>路由</th><th>图标（lucide）</th></tr>
+<tr><td>今日</td><td><code>/</code></td><td><code>Home</code></td></tr>
+<tr><td>运动</td><td><code>/workouts</code></td><td><code>Dumbbell</code></td></tr>
+<tr><td>饮食</td><td><code>/nutrition</code></td><td><code>UtensilsCrossed</code></td></tr>
+<tr><td>菜谱</td><td><code>/recipes</code></td><td><code>ChefHat</code></td></tr>
+<tr><td>助手</td><td><code>/ai</code></td><td><code>Sparkles</code></td></tr>
+<tr><td>我的</td><td><code>/me</code></td><td><code>User</code></td></tr>
+</table>
+<h3>11.11 典型页面组件树（示例：菜谱详情）</h3>
+<pre><code>RecipeDetailPage
+├── RecipePageHeader
+│   ├── RecipeInfoCard          <span class="cm">← Mealie RecipePageInfoCard</span>
+│   └── RecipeActionMenu        <span class="cm">（编辑/收藏/加入备餐/加入清单/分享/打印）</span>
+├── Tabs: 查看 | 烹饪 | 编辑 | JSON
+├── ViewMode（RecipeIngredients / RecipeOrganizers / RecipeInstructions / RecipeNotes）
+├── CookMode                    <span class="cm">← Mealie（双栏独立滚动 + 常亮 + 步骤勾选）</span>
+└── RecipeFooter                <span class="cm">（创建/更新/来源 URL）</span></code></pre>
+<h3>11.12 前端工程化补充（图片 / 监控 / 容错）</h3>
+<h4>① 图片与上传策略（3Mbps 直接对策）</h4>
+<ul>
+<li>上传前客户端压缩：长边 ≤1600px、WebP 质量 80、单张 ≤500KB；原图不留。</li>
+<li>服务端再压一道（sharp）；列表页 <code>srcset</code> 提供 320/640/1280 三档 + <code>loading="lazy"</code>。</li>
+<li>统一走 <code>attachment</code> 表 + S3 key；页面只存 key 不存 base64。</li>
+</ul>
+<h4>② Web Vitals 监控</h4>
+<ul>
+<li><code>web-vitals</code> 上报 LCP/INP/CLS 到自有 <code>/api/metrics</code>。</li>
+<li>红线：<strong>LCP ≤2.5s（3G 节流）、INP ≤200ms、CLS ≤0.1</strong>；连续超线自动在降级阶梯降一档。</li>
+<li>CI 跑 bundle 断言：首屏 ≤262KB gzip，超线构建失败。</li>
+</ul>
+<h4>③ 容错边界</h4>
+<ul>
+<li>每路由段一个 <code>error.tsx</code> + 全局 ErrorBoundaries（workout-cool 现成）。</li>
+<li>图片失败 → 占位图标；3D chunk 失败 → CSS 静态构图不留空洞（16.5 坑 #9）。</li>
+<li>API 失败 toast 带重试；表单提交幂等键防双击重复。</li>
+</ul>
+</section>
+<hr class="sep">
+<!-- ==================== 12 组件对照 ==================== -->
+<section id="s12">
+<h2><span class="no">12</span>组件对照速查表</h2>
+<h3>12.1 Vuetify 3 → shadcn/ui</h3>
+<table>
+<tr><th>Vuetify</th><th>shadcn/ui</th><th>备注</th></tr>
+<tr><td><code>v-card</code> / <code>v-btn</code></td><td><code>Card</code> / <code>Button</code></td><td>—</td></tr>
+<tr><td><code>v-dialog</code></td><td><code>Dialog</code> / <code>AlertDialog</code></td><td>确认型用 AlertDialog</td></tr>
+<tr><td><code>v-bottom-sheet</code></td><td><code>Drawer</code>（vaul）</td><td>workout-cool 有现成 <code>bottom-sheet.tsx</code></td></tr>
+<tr><td><code>v-text-field</code> / <code>v-textarea</code></td><td><code>Input</code>+<code>Label</code>+<code>Form</code> / <code>Textarea</code></td><td>—</td></tr>
+<tr><td><code>v-number-input</code></td><td><code>Input type="number"</code></td><td>需自加拦截逻辑（<code>- + e</code> 键）</td></tr>
+<tr><td><code>v-select</code> / <code>v-switch</code> / <code>v-checkbox</code> / <code>v-radio-group</code> / <code>v-slider</code></td><td><code>Select</code> / <code>Switch</code> / <code>Checkbox</code> / <code>RadioGroup</code> / <code>Slider</code></td><td>—</td></tr>
+<tr><td><code>v-autocomplete</code> / <code>v-combobox</code></td><td><code>Combobox</code>（Command+Popover）</td><td>⭐ 食材/单位编辑器核心</td></tr>
+<tr><td><code>v-chip</code> / <code>v-avatar</code> / <code>v-tooltip</code> / <code>v-tabs</code> / <code>v-menu</code></td><td><code>Badge</code> / <code>Avatar</code> / <code>Tooltip</code> / <code>Tabs</code> / <code>DropdownMenu</code></td><td>—</td></tr>
+<tr><td><code>v-list</code></td><td>自建（flex+div）</td><td>shadcn 无直接对应</td></tr>
+<tr><td><code>v-data-table</code></td><td>TanStack Table + <code>Table</code></td><td>⭐ 新增 <code>@tanstack/react-table</code></td></tr>
+<tr><td><code>v-expansion-panels</code></td><td><code>Accordion</code></td><td>—</td></tr>
+<tr><td><code>v-snackbar</code></td><td><code>sonner</code>（Toaster）</td><td>workout-cool 已集成</td></tr>
+<tr><td><code>v-date-picker</code></td><td><code>react-day-picker</code></td><td>⭐ 新增依赖</td></tr>
+<tr><td><code>v-progress-circular</code> / <code>v-skeleton-loader</code></td><td><code>Loader</code> / <code>Skeleton</code></td><td>—</td></tr>
+<tr><td><code>v-touch</code>（手势）</td><td>motion <code>drag</code></td><td>⭐ 购物清单左滑勾选</td></tr>
+<tr><td><code>VueDraggable</code></td><td><code>dnd-kit</code></td><td>⭐ 新增依赖</td></tr>
+<tr><td><code>v-intersect</code></td><td>IntersectionObserver hook / <code>useInfiniteQuery</code></td><td>—</td></tr>
+<tr><td><code>v-hover</code></td><td>CSS <code>group-hover</code></td><td>—</td></tr>
+</table>
+<h3>12.2 Vue 3 → React 语法对照</h3>
+<table>
+<tr><th>Vue 3</th><th>React</th></tr>
+<tr><td><code>&lt;script setup&gt;</code> + <code>ref()</code></td><td>函数组件 + <code>useState</code></td></tr>
+<tr><td><code>computed()</code></td><td><code>useMemo</code></td></tr>
+<tr><td><code>watch()</code> / <code>watchEffect()</code></td><td><code>useEffect</code></td></tr>
+<tr><td><code>props</code> / <code>emit</code></td><td>函数参数 / 回调 props（<code>onXxx</code>）</td></tr>
+<tr><td>具名插槽 <code>&lt;slot name="x"&gt;</code></td><td><code>ReactNode</code> props 或复合组件</td></tr>
+<tr><td><code>v-model</code></td><td>受控组件 <code>value</code>+<code>onChange</code></td></tr>
+<tr><td><code>v-if</code> / <code>v-show</code> / <code>v-for</code> / <code>@click</code></td><td><code>{cond && …}</code> / CSS <code>hidden</code> / <code>.map()</code> / <code>onClick</code></td></tr>
+<tr><td><code>provide/inject</code></td><td>Context</td></tr>
+<tr><td>Pinia / Vuex</td><td>Zustand</td></tr>
+<tr><td><code>useRoute()</code> / <code>router.push()</code></td><td><code>useRouter()</code>（next/navigation）</td></tr>
+<tr><td><code>&lt;NuxtLink&gt;</code> / <code>$t('key')</code></td><td><code>next/link</code> / <code>useI18n()</code></td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 13 复用风险 ==================== -->
+<section id="s13">
+<h2><span class="no">13</span>复用风险与注意事项</h2>
+<table>
+<tr><th>风险</th><th>说明</th><th>对策</th></tr>
+<tr><td>daisyUI 混用</td><td>workout-cool 同时用了 shadcn 和 daisyUI，<code>btn/navbar/dropdown</code> 类散落 Header/Footer/主题切换</td><td>P0 统一：全量移除 daisyUI 并替换这些 class</td></tr>
+<tr><td><code>app/</code> 位置不一致</td><td>workout-cool 的 <code>app/</code> 在仓库根</td><td>统一到 <code>src/app</code></td></tr>
+<tr><td>Vuetify → shadcn 无一对一映射</td><td><code>v-data-table/v-autocomplete/v-date-picker/v-snackbar</code> 等</td><td>12.1 对照表</td></tr>
+<tr><td>Vue 语法特性</td><td>scoped slot / v-model / computed / watch</td><td>12.2 对照表</td></tr>
+<tr><td>拖拽库更换</td><td>Mealie 用 vue-draggable-plus（SortableJS）</td><td>统一 dnd-kit</td></tr>
+<tr><td>i18n 方案差异</td><td>三个项目三种 i18n</td><td>以 next-international 为准，其他 JSON 当词条源</td></tr>
+<tr><td>Mealie 营养是字符串</td><td>只存文本不计算、无单位换算</td><td>本项目必须改数值 + 单位 + 真实计算</td></tr>
+<tr><td>wger 无 React 源码</td><td>动作库 UI 在独立 npm 包</td><td>只拿数据 + 筛选维度设计，UI 用 shadcn 自实现</td></tr>
+<tr><td>图标格式转换</td><td>FitTrackee 图标是内联 SVG 的 .vue</td><td>批量抽 <code>&lt;svg&gt;</code> → <code>.tsx</code></td></tr>
+<tr><td>许可证署名</td><td>动作数据来自 Wikimedia/wger.de，fixtures 有 license 字段</td><td>个人自用无约束；公开需署名（4.2）</td></tr>
+<tr><td>组件体量</td><td>Mealie RecipePage 四态复合过重</td><td>先裁剪做 VIEW + COOK 两态</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 14 路线图 ==================== -->
+<section id="s14">
+<h2><span class="no">14</span>迭代路线图（每阶段结束都是可用的）</h2>
+<pre><code>P0 地基(1-2周) → P1 运动+档案(2-3周) → P2 饮食+菜谱(3-4周) → P3 AI(2-3周)
+              → P4 双人+经期(1-2周) → P5 移动端(2-3周) → P6 增强层(持续，暂缓)</code></pre>
+<table>
+<tr><th>阶段</th><th>目标</th><th>交付物</th><th>验收标准（全部通过才算完成）</th></tr>
+<tr><td><strong>P0 地基</strong></td><td>fork workout-cool，跑通 monorepo + DB + 认证 + 部署</td><td>能登录的空壳，已上服务器</td><td>① 商业化模块已删（ads/premium/sponsor 目录不存在）；② daisyUI 已移除；③ 注册→登录→登出全流程通；④ 设计令牌（11.2）落进 globals.css；⑤ 服务器 <code>docker compose up</code> 后 80/443 可访问；⑥ CI bundle 断言通过（首屏 ≤262KB）</td></tr>
+<tr><td><strong>P1 运动+档案</strong></td><td>运动记录 CRUD + MiFitness 导入 + 档案 + TDEE + 曲线</td><td>能看到自己的运动数据和热量目标</td><td>① 200 条 MiFitness 运动记录导入，重复导入 0 新增（幂等）；② 221 万行 fitness_data 导入 &lt; 30 分钟；③ 时区换算正确（抽查 5 条记录与小米 App 时间一致）；④ TDEE 手算复核 2 组数值一致；⑤ 力量训练组记录（重量×次数×RIR）可录入并算容量</td></tr>
+<tr><td><strong>P2 饮食+菜谱</strong></td><td>食材库 + 菜谱 CRUD + 抓取 + 营养计算 + 饮食日志</td><td>能记一天吃了什么、算出热量</td><td>① 手工录入 ≥30 个高频食材；② 3 个不同菜谱站 URL 抓取成功（JSON-LD 路径）；③ 菜谱营养 = Σ(食材×用量)/份数，手算复核 1 例；④ 未匹配食材标黄提示；⑤ 饮食日志三环进度实时更新；⑥ 烹饪模式双栏+常亮可用</td></tr>
+<tr><td><strong>P3 AI 助手</strong></td><td>对话 + 工具调用 + 语音 + 拍照识别 + RAG</td><td>说一句话就能记账</td><td>① 配置页填 Key → 测试连接通过；② "我午饭吃了番茄炒蛋和一碗米饭"→ 预览卡片 → 确认 → 落库成功；③ 写操作全部有预览确认 + audit_log；④ 撤销上一步可用；⑤ 未配置 AI 时核心功能不受影响；⑥ 拍照识别走通四步向导（LOADING→INFO→PARSE→REVIEW）</td></tr>
+<tr><td><strong>P4 双人+经期</strong></td><td>家庭组 + 点菜 + 经期 + 互动</td><td>伴侣能真正用起来</td><td>① 第二账号加入 household；② 点菜状态机全流程（点菜→接单→完成→评价）；③ 数据可见性开关生效（私有数据对方不可见，AI 也不可读）；④ 经期记录 3 个周期后预测误差 ≤3 天；⑤ 医疗免责声明在经期页可见</td></tr>
+<tr><td><strong>P5 移动端</strong></td><td>Capacitor 打包 Android APK + 离线 + 推送</td><td>手机上随时记录</td><td>① APK 安装可登录；② 断网可记录、联网自动同步（写队列）；③ 推送可达（点菜/提醒）；④ 中端安卓帧率 ≥30fps；⑤ 图片上传已压缩 ≤500KB</td></tr>
+<tr><td><strong>P6 增强层</strong></td><td>3D / 动效 / 小组件 / 周报</td><td>好看又好用</td><td>按第 16 章验收红线执行（暂缓，启动前提见 16.0）</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 15 风险 ==================== -->
+<section id="s15">
+<h2><span class="no">15</span>风险、合规与注意事项</h2>
+<h3>15.1 风险与对策</h3>
+<table>
+<tr><th>风险</th><th>说明</th><th>对策</th></tr>
+<tr><td>开源许可</td><td>个人自用无约束；公开部署才涉及 AGPL 声明</td><td>现在不管；公开时补 LICENSE 声明</td></tr>
+<tr><td>大模型成本</td><td>语音+视觉频繁调用超预算</td><td>缓存、分级调用（小模型先过滤）、设每日上限</td></tr>
+<tr><td>识别不准</td><td>拍照估热量天然有误差</td><td>食材库优先、给区间、允许修正、闭环学习</td></tr>
+<tr><td>反爬</td><td>菜谱站封 IP</td><td>浏览器指纹伪装、限速、失败降级 AI 抽取</td></tr>
+<tr><td>健康数据隐私</td><td>经期/身体数据敏感</td><td>全私有部署、加密备份、访问日志、visibility 过滤</td></tr>
+<tr><td>医疗免责</td><td>经期预测/热量建议非医疗建议</td><td>App 内明确声明，不提供诊断</td></tr>
+<tr><td>数据丢失</td><td>自托管最大风险</td><td>每日自动异地备份 + 每月恢复演练</td></tr>
+<tr><td>单人维护</td><td>一个人开发</td><td>复用优先、单体架构、不过度设计</td></tr>
+</table>
+<h3>15.2 整体不合理点与优化清单（自查，已逐条落地）</h3>
+<table>
+<tr><th>#</th><th>不合理点</th><th>为什么有问题</th><th>解法（章节）</th></tr>
+<tr><td>1</td><td>3D 重型效果 vs 2C2G+3Mbps</td><td>直觉矛盾</td><td>3D 是<strong>客户端渲染</strong>，只占带宽+客户端 GPU；资产走 CDN、程序化效果优先（11.7）</td></tr>
+<tr><td>2</td><td>帧序列滚动叙事</td><td>60 帧 AVIF ≈ 2–3.6MB，3Mbps 下 6–10s</td><td><strong>不采用</strong>；改实时 3D（11.7）</td></tr>
+<tr><td>3</td><td>动效引擎混用</td><td>motion+GSAP+Lenis 职责重叠会错帧</td><td><strong>只用 motion+Lenis</strong>（11.5）</td></tr>
+<tr><td>4</td><td>3D 主题沿用"灶台"</td><td>那是菜谱项目的设计</td><td>改健身向「<strong>哑铃↔人体</strong>」（11.6/16.2）</td></tr>
+<tr><td>5</td><td>3D 只是"增强层"</td><td>与"高级/企业级"目标不符</td><td>升为前端体系三大支柱之一（11 章）</td></tr>
+<tr><td>6</td><td>无前端质量标准</td><td>"要高级"不可度量就会各页各样</td><td>第 11 章：令牌/14 法则/六状态/12 自查/9 判据</td></tr>
+<tr><td>7</td><td>复用清单漏动效库</td><td>animata 有现成健康 widget</td><td>4.12</td></tr>
+<tr><td>8</td><td>Web/App 3D 不共享</td><td>早期按 R3F+expo-gl 两套</td><td>Capacitor（WebView）一份代码两端通用（3.8/5.4）</td></tr>
+<tr><td>9</td><td>三套 3D 动效库重复</td><td>react-spring/framer-motion-3d 与 motion 重复</td><td>统一 <code>motion/three</code>（5.4）</td></tr>
+<tr><td>10</td><td>大贴图/3D 模型带宽</td><td>3Mbps 加载慢</td><td><strong>程序化/参数化建模</strong>；必须的模型走 CDN+压缩（11.7）</td></tr>
+<tr><td>11</td><td>氛围效果喧宾夺主</td><td>粒子/流体全开吃帧率</td><td>"数据类优先、氛围类让位" + 降级顺序（11.7）</td></tr>
+<tr><td>12</td><td>首屏包体不可控</td><td>three.js ~600KB 进首屏会拖慢</td><td>独立分包 + dynamic 懒加载（5.4/11.7）</td></tr>
+<tr><td>13</td><td>EffectComposer 与 View 多视口互斥</td><td>composer 渲主 scene，View 渲虚拟 scene → 黑帧（旧项目实测）</td><td><strong>拍板选 View + 相机接力，放弃后期链</strong>；抗锯齿用 MSAA（16.4②）</td></tr>
+<tr><td>14</td><td>软渲染设备三档降级救不了</td><td>只要建 WebGL 上下文就掉到 &lt;16fps，与档位无关（实测）</td><td>软渲染识别后<strong>整层不建 canvas</strong>，走 CSS 构图（16.4④）</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 16 3D 指南 ==================== -->
+<section id="s16">
+<h2><span class="no">16</span>超高级 3D 效果设计指南（暂缓实施） <span class="tag defer">P6 暂缓</span></h2>
+<blockquote class="warn"><strong>本章是"将来真要做 3D 时照着写"的施工图纸，不是近期任务。</strong>启动前提：P0–P5 全部完成、App 已被两人日常使用 ≥1 个月、且愿意投入 2–4 周只做表现层。内容来源：<code>前端参考/3D融合方案/实施计划.md</code>（已在旧项目逐条实测落地）按本项目裁剪。<strong>只借鉴体系与复用独立组件库，不搬旧项目代码。</strong></blockquote>
+<h3>16.1 五条设计原则（先认同，再动手）</h3>
+<ol>
+<li><strong>每个效果都要能回答"它让用户看懂了什么"</strong>。答不上来就是纯装饰，不做。数据类效果永远在，氛围类效果可关。</li>
+<li><strong>深色是舞台，不是页面</strong>（双表面 11.1）。3D 只活在叙事表面 3 个白名单位置，全局最多 1 个 WebGL 上下文。</li>
+<li><strong>缺失 ≠ 零</strong>。没记录的数据画"线框幽灵"，不画成 0（哑铃未达成片半透明、食材拆解缺失项线框）。</li>
+<li><strong>程序化优先于资产</strong>。哑铃、环、曲面全部代码参数化生成（免费模型源的哑铃全是单 mesh 不可拆，实测结论）。</li>
+<li><strong>量得到才算数</strong>。draw call、三角面、帧时长由场景主动吐到 <code>window.__three.note()</code>（probe-bus）；截图只用于"数值量不到的视觉语义"。</li>
+</ol>
+<h3>16.2 场景设计（主题：哑铃 ↔ 人体）</h3>
+<p><code>S</code> = 场景（哪个页面/什么数据），<code>E</code> = 技术（渲染手法）。数据可视化属于 S，渲染技术归 E。</p>
+<table>
+<tr><th>场景</th><th>挂载点</th><th>数据语义</th><th>构成</th></tr>
+<tr><td><strong>S1 配重哑铃主卡</strong></td><td>首页叙事表面（<code>.day-stage</code> 独立一行 <code>aspect-ratio: 9/4</code>，不压文字）</td><td>片数 = <code>clamp(round(8 × 今日热量完成度), 0, 8)</code>；未达成片半透明幽灵</td><td>参数化哑铃 + 影棚光场 + 接触影 + 破纪录 <code>Trail</code> 残影</td></tr>
+<tr><td><strong>S2 食材拆解</strong></td><td>菜谱详情页</td><td>每种食材一个部件，逐件炸开 + 连线 + 中文标签；未匹配项线框幽灵</td><td>GLB 按节点名取件（⚠️ 管线必须 <code>--join false</code>）</td></tr>
+<tr><td><strong>S3 营养三层环</strong></td><td>饮食页主卡</td><td>蛋白/脂肪/碳水立体环，环厚=克数、弧长=占比</td><td>程序化圆环 + 发光材质；2D 降级 animata ring-chart</td></tr>
+<tr><td><strong>S4 肌肉热力</strong></td><td>运动页顶部卡</td><td>近 7/30 天训练部位着色（红=高频）</td><td>wger 34 张肌肉 SVG 2D 分层<strong>先行</strong>；3D 人体 GLB 可选升级</td></tr>
+<tr><td><strong>S5 负荷曲面</strong></td><td>统计页</td><td>近 30 天训练量 × 时间曲面，隆起=高负荷日</td><td>程序化 heightfield + 顶点色；2D 降级 workout-cool 热力图</td></tr>
+<tr><td><strong>S6 相机接力</strong></td><td>全局机制</td><td>换页相机从哑铃"飞"到下一场景，零重建零黑帧</td><td>唯一 <code>&lt;Canvas&gt;</code> portal 到 body + <code>View</code> 多视口</td></tr>
+</table>
+<div class="callout impl">实施顺序：S1 → S3 → S4(2D) → S2 → S5 → S6。<strong>先把数据类全做完，再考虑氛围效果。</strong></div>
+<h3>16.3 效果分层选型（34 效果按本项目裁剪）</h3>
+<table>
+<tr><th>层</th><th>本项目采用</th><th>本项目放弃</th><th>理由</th></tr>
+<tr><td><strong>T0</strong></td><td>影棚光场（Environment+Lightformer）、SoftShadows、AccumulativeShadows+RandomizedLight、MSAA/SMAA、材质库（铸铁/不锈钢/搪瓷）、Instances、六种状态、统一时钟、三档降级</td><td>SSAO（与中端安卓帧率冲突，先不开）</td><td>T0 是画面可信的底线</td></tr>
+<tr><td><strong>T1</strong></td><td>Sparkles（PR 庆祝）、Float（食材悬浮）、Outlines（拆解选中）、Segments（部件连线）、Trail（哑铃残影）、Html+Bounds（中文标签）</td><td>玻璃折射、镜面地、焦散、体积云</td><td>放弃项都是"每帧额外 1–2 次全场渲染"级，与 30fps 红线冲突</td></tr>
+<tr><td><strong>T2</strong></td><td>相机接力（S6）、拆解+幽灵（S2）</td><td>实时流体、GPGPU 粒子、门户视口、帧序列、SSGI/SSR/TRAA</td><td>只留"数据语义"与"连续性"</td></tr>
+</table>
+<blockquote><strong>一句话：本项目的 3D 高级感来自"数据诚实 + 材质可信 + 连续性"，不来自重特效。</strong></blockquote>
+<h3>16.4 关键技术决策（5 条，开工前拍死）</h3>
+<h4>① 唯一 Canvas + View 多视口（S6 地基）</h4>
+<ul>
+<li>全站 1 个 <code>&lt;Canvas&gt;</code>（portal 到 <code>document.body</code>，<code>pointer-events:none</code>，<strong>层级用 <code>--z-base</code>(0) 不是高层</strong>——卡片读数 z≥1 永远压在 3D 之上，3D 是舞台层不是浮层层）。</li>
+<li>各页 <code>View{track}</code> 注册占位矩形；多视口计算机位必须用<strong>占位矩形的 aspect</strong>，不能用整画布 aspect（<code>prepareSkissor</code> 每帧改 camera.aspect）。</li>
+<li>降级预案：<code>View</code> 异常时退回"每页独立 canvas + 交叉淡入"，视觉不变只损失连续性。</li>
+</ul>
+<h4>② ⚠️ 后期链（EffectComposer）与 View 互斥（最重要的坑，已拍板）</h4>
+<ul>
+<li><code>@react-three/postprocessing</code> 渲主 scene，<code>&lt;View&gt;</code> 渲各虚拟 scene——composer 接上拿到空 scene（黑帧）。<strong>两者只能选一个</strong>。</li>
+<li><strong>本项目拍板：选「View + 相机接力」</strong>，放弃 composer 与 Bloom/LUT 后期链；抗锯齿用 <code>gl.antialias</code>（MSAA）；Bloom 类效果用场景内加法贴片近似。</li>
+</ul>
+<h4>③ 统一时钟：R3F 的 rAF 是唯一宿主</h4>
+<ul>
+<li>Lenis 不自己 raf；所有自跑动画挂 <code>useFrame</code>；<code>useFrame</code> 里<strong>禁止 <code>new Vector3()</code></strong>（模块级预分配，GC 卡顿主来源）。</li>
+<li><code>frameloop</code> 显式 <code>'demand'</code> + <code>invalidate()</code>，静止场景不烧电。验收：同帧 rAF 注册数 ≤1（按时钟家族判定）。</li>
+</ul>
+<h4>④ 软渲染识别：整层不建 canvas</h4>
+<ul>
+<li>三档降级救不了软渲染（SwiftShader/llvmpipe 实测建上下文即 &lt;16fps，与档位无关）。</li>
+<li><code>auto</code> 档启动时认厂商字符串，命中软渲染 → <strong>不建 canvas、不下载 3D 分包</strong>，走 CSS/SVG 静态构图。<code>glRenderer==='unknown'</code> <strong>不算</strong>软渲染。</li>
+<li><strong>CSS 回落契约</strong>：底图默认铺、由画布认领才撤——canvas 真正渲染该占位时写 <code>data-gl</code> 属性，CSS 用 <code>:not([data-gl])</code> 保留底图（chunk 加载失败时 React 根本不知道，不能用 state）。</li>
+</ul>
+<h4>⑤ 资产管线</h4>
+<ul>
+<li><code>gltf-transform</code> 只压几何：<code>--join false</code>（否则未命名 mesh 被合并、按名取件的拆解动画消失且<strong>加载不报错</strong>）；压完核对节点名，少一个删产物。</li>
+<li>贴图不默认重编码（WebP 无质量旋钮会压糊大主体）；压不压按"主体占多少屏幕"决定，是产品决策不是脚本决策。</li>
+<li><code>MANIFEST.json</code> 每资产记 license/credit/sourceUrl/triangles，CI 断言许可白名单；单场景 glTF ≤3MB（Meshopt 后）、HDRI ≤512KB。</li>
+</ul>
+<h3>16.5 写代码时的坑（精选 12 条，全部源码/实测验证）</h3>
+<table>
+<tr><th>#</th><th>错法</th><th>正确写法</th></tr>
+<tr><td>1</td><td><code>dpr={1.25}</code></td><td>R3F <code>dpr</code> 默认 <code>[1,2]</code>（按 devicePixelRatio 夹取）；省电必写 <code>frameloop="demand"</code></td></tr>
+<tr><td>2</td><td>项目里出现两份 three</td><td><code>resolve.dedupe</code> + package.json <code>overrides</code>；<strong>不要加 alias</strong>（rolldown 下 UNLOADABLE_DEPENDENCY）</td></tr>
+<tr><td>3</td><td><code>useScroll().velocity</code>（drei）</td><td>drei 的 useScroll 没有 velocity；速度从 Lenis 的 <code>e.velocity</code> 拿</td></tr>
+<tr><td>4</td><td><code>gltf-transform optimize</code> 默认参数</td><td><code>--join</code> 默认开会把 19 节点压成 2 个；一律 <code>--join false</code> + 压完核对节点名</td></tr>
+<tr><td>5</td><td><code>useFrame</code> 里 <code>new THREE.Vector3()</code></td><td>模块级预分配 <code>const _v = new THREE.Vector3()</code></td></tr>
+<tr><td>6</td><td>以为 drei 有 <code>Merged</code> / <code>RandomizedLight</code> 独立模块</td><td>重复件用 <code>Instances</code>；<code>RandomizedLight</code> 从 <code>AccumulativeShadows</code> 导出、<code>Segment</code> 从 <code>Segments</code> 导出</td></tr>
+<tr><td>7</td><td>凭记忆填默认参数</td><td><strong>改任何参数前先回源码确认默认值</strong>：<code>MeshReflectorMaterial.resolution</code> 默认 256、<code>Caustics.intensity</code> 默认 0.05、<code>Clouds.limit</code> 默认 200、<code>Sparkles.size</code> 无默认、<code>Instances.limit</code> 默认 1000</td></tr>
+<tr><td>8</td><td>直接把 <code>Cloud</code> 放进场景</td><td>默认贴图是远程 URL → 必须本地化，否则离线/PWA 直接失败</td></tr>
+<tr><td>9</td><td>用 React state 控制 CSS 回落底图</td><td>chunk 失败时组件不知道；用 <code>data-gl</code> DOM 属性（16.4④）</td></tr>
+<tr><td>10</td><td>N 层半透明叠层按单层透明度设参</td><td>合成 = <code>1-(1-o)^N</code>：14 层×0.45≈0.998（灰柱子）；云/雾/粒子先算再填（正确示例：8×0.17≈0.76）</td></tr>
+<tr><td>11</td><td>滚动结束才读 <code>gl.info</code></td><td><code>gl.info.render</code> 每帧重置 + demand 停滚无新帧 + View 离屏跳过 ⇒ 读的是过期帧；判据必须<strong>滚动中逐档取样取峰值</strong></td></tr>
+<tr><td>12</td><td>指望 postprocessing 出 TRAA/运动模糊</td><td>它没有（源码 0 命中）；要这两样只能 realism-effects——但本项目已放弃该路线（16.3）</td></tr>
+</table>
+<blockquote>完整 42 条见 <code>前端参考/3D融合方案/实施计划.md</code> §6，开工前通读一遍，至少省两天调试。</blockquote>
+<h3>16.6 启动时的实施顺序（届时照做）</h3>
+<pre><code>第 1 周 · 基建：packages/three 分包 + 能力探测（含软渲染）+ 三档降级 + 统一时钟
+          + CSS 回落契约（data-gl）+ probe-bus（__three.note）
+第 2 周 · S1 哑铃主卡：参数化哑铃 + 影棚光场 + 接触影 + 幽灵片
+第 3 周 · S3 营养环 + S4 肌肉热力（SVG 2D 先行）+ S2 拆解（含资产管线）
+第 4 周 · S6 相机接力 + S5 负荷曲面 + 真机验收</code></pre>
+<div class="callout accept"><strong>验收红线</strong>（与 11.7 合并执行）：3D 分包 ≤420KB gzip；同帧 rAF ≤1；<code>prefers-reduced-motion</code> 下全部静止；软渲染设备全程无 canvas；<code>?nofx=1</code> 强制回落后页面零空洞；中端安卓 ≥30fps、连切 10 条路由堆增长 &lt;20MB。</div>
+<h3>16.7 参考索引</h3>
+<table>
+<tr><th>材料</th><th>路径</th><th>读什么</th></tr>
+<tr><td><strong>实施计划（主参考）</strong></td><td><code>前端参考/3D融合方案/实施计划.md</code></td><td>§3 效果体系（真实 props）、§4 性能红线、§6 42 条坑、§7 验收记录（学"怎么量"）</td></tr>
+<tr><td>组件源码</td><td><code>前端参考/20-3D融合参考/{animata,magicui,motion,react-three-fiber,drei,postprocessing,shaders,ogl}</code></td><td>本地副本，改参数前查默认值</td></tr>
+<tr><td>高级效果</td><td><code>前端参考/21-高级效果参考/</code></td><td>⚠️ 4 仓库本地副本无 LICENSE，引入前回 GitHub 确认；本项目多数已放弃</td></tr>
+<tr><td>效果选型索引</td><td><code>前端参考/效果快览/清单.md</code></td><td>59 个开源效果项目（星数/许可/演示）</td></tr>
+<tr><td>相机手法</td><td><code>前端参考/20-3D融合参考/folio-2019</code></td><td>只有"输入改目标值+每帧 lerp"可抄；它的 <code>src/shaders/</code> 是空目录</td></tr>
+<tr><td>肌肉图</td><td><code>wger/core/static/images/muscles/</code>（34 SVG）</td><td>S4 的 2D 实现素材</td></tr>
+</table>
+</section>
+<hr class="sep">
+<!-- ==================== 17 附录 ==================== -->
+<section id="s17">
+<h2><span class="no">17</span>附录</h2>
+<h3>17.1 术语表</h3>
+<table>
+<tr><th>术语</th><th>含义</th></tr>
+<tr><td>BMR</td><td>基础代谢率，静息状态最低能量消耗</td></tr>
+<tr><td>TDEE</td><td>每日总能量消耗</td></tr>
+<tr><td>1RM</td><td>单次最大重量（力量指标）</td></tr>
+<tr><td>RIR</td><td>Reps In Reserve，力竭前还能做的次数</td></tr>
+<tr><td>ACWR</td><td>急慢性负荷比，衡量训练负荷突增风险（安全区间 0.8–1.3）</td></tr>
+<tr><td>HRV</td><td>心率变异性</td></tr>
+<tr><td>PAI</td><td>个人活动智能指数（小米）</td></tr>
+<tr><td>RAG</td><td>检索增强生成</td></tr>
+<tr><td>FSD</td><td>Feature-Sliced Design，前端目录架构</td></tr>
+<tr><td>双表面</td><td>内容表面（浅色，95%）+ 叙事表面（深色舞台，3 处）的设计语言</td></tr>
+<tr><td>幽灵态</td><td>"缺失≠零"的 3D 表达：未达成/未记录的数据画半透明线框</td></tr>
+</table>
+<h3>17.2 开源项目本地路径</h3>
+<pre><code>D:/baiduwangpandl/personalWork/软件/
+├── ai-sports-health\  ← 本项目根目录（本文档所在）
+├── workout-cool\      Next.js + TS     MIT        健身教练（前端底座，整站 fork）
+├── FitTrackee\        Flask + Vue      AGPL-3.0   运动记录 / 文件导入 / 地图
+├── wger\              Django + React   AGPL-3.0   动作库 872 / 营养模型 / BMR-TDEE
+├── mealie\            FastAPI + Nuxt   AGPL-3.0   菜谱抓取 / 食材 NLP 解析
+├── 前端参考\          ★ 高级前端 / 3D / 动效素材库（见 4.12、第 16 章）
+└── 初始未完成版recipe-platform\   ⛔ 不复用（旧项目）</code></pre>
+<h4>四个项目关键路径</h4>
+<table>
+<tr><th>项目</th><th>关键路径</th><th>内容</th></tr>
+<tr><td>workout-cool 🟢</td><td><code>app/[locale]/(app)/tools/</code>、<code>src/components/ui/</code>、<code>src/features/{layout,workout-builder,workout-session,statistics,programs,auth,theme}/</code>、<code>src/shared/lib/</code>、<code>locales/</code>、<code>proxy.ts</code></td><td>⭐ 卡路里/BMI 计算器、shadcn 全集、布局三件套、13 张肌群 SVG、统计图表、zh-CN 语言包</td></tr>
+<tr><td>FitTrackee 🟡</td><td><code>fittrackee_client/src/{components,utils,types,scss,locales}/</code></td><td>⚠️ 前端在 <code>fittrackee_client/</code> 不是 frontend/；⭐ utils+types 纯函数直搬、29+11 图标、CSS 变量</td></tr>
+<tr><td>mealie 🟡</td><td><code>frontend/app/components/Domain/{Recipe,Mealplan,ShoppingList}/</code>、<code>composables/recipes/</code>、<code>lang/messages/zh-CN.json</code>、<code>lib/icons/icons.ts</code></td><td>⭐⭐ 菜谱全套、营养/单位/时间逻辑、中文词条、145 图标语义映射</td></tr>
+<tr><td>wger 🔵</td><td><code>exercises/fixtures/</code>、<code>core/static/images/muscles/</code>、<code>exercises/api/filtersets.py</code>、<code>nutrition/templates/</code></td><td>⭐⭐⭐ 872 动作+2035 翻译、34 肌肉 SVG、筛选维度、营养标签+Nutri-Score</td></tr>
+</table>
+<h3>17.3 待确认事项（只剩 3 项）</h3>
+<ol>
+<li><strong>项目名</strong>：「运动健康」/ <code>ai-sports-health</code> 是否最终确认？</li>
+<li><strong>优先级</strong>：P1–P6 顺序是否调整（如先做经期模块）？</li>
+<li><strong>备案域名</strong>：是否已有域名、打算备案？（决定 80/443 还是 IP+非标端口）</li>
+</ol>
+<blockquote>大模型用哪家不用现在定——配置页面（8.6）随时填、随时换。</blockquote>
+<h3>17.4 下一步（P0 开工清单，按 4.11 阶段 A 执行）</h3>
+<ol>
+<li>fork workout-cool、删商业化模块（ads/premium/sponsor）（4.7.3 命令）</li>
+<li>搬 shadcn 全集 + 布局三件套（Header/BottomNavigation/Footer）+ 主题 + i18n</li>
+<li>搬 FitTrackee 纯函数（units/statistics/records/sports）与 CSS 变量</li>
+<li>装 <code>motion</code> + <code>lenis</code>，落地设计令牌与双表面（11.1/11.2）</li>
+<li>从 animata/magicui 拷首批动效组件（RingChart/NumberTicker/BlurFade/CalorieCounter/FluidTabs）</li>
+<li>初始化 monorepo（含 <code>packages/three</code>）+ Prisma schema（7.2，含分区表 health_sample）</li>
+<li>写 MiFitness 全量导入器（幂等去重，第 9 章）</li>
+</ol>
+</section>
+<hr class="sep">
+<!-- ==================== 18 Agent 自测与上线验收 ==================== -->
+<section id="s18">
+<h2><span class="no">18</span>Agent 自动化自测与上线验收方案（上线前必过）</h2>
+<blockquote class="danger"><strong>本章是上线前的最后一道闸门，优先级高于一切新功能。</strong>
+执行者：开发 Agent 自己（右侧打开浏览器，逐页点击）。<strong>核心纪律：没有截图与日志佐证的"通过"一律不算通过。</strong>
+总流程：<code>环境准备 → 导入测试数据 → 逐页自测 → 缺陷修复 → 回归 → 硬门槛全绿 → 上线</code>。任何一环未过，禁止进入下一环。</blockquote>
+
+<h3>18.0 验收总原则（5 条铁律）</h3>
+<ol>
+<li><strong>证据驱动</strong>：每条验收项必须产出"截图（桌面+移动双视口）+ 操作日志 + console 记录"三件套，存 <code>docs/acceptance/&lt;模块&gt;/</code>。无证据 = 未测。</li>
+<li><strong>双视口必测</strong>：所有页面必须在 <strong>1440×900（桌面）</strong> 与 <strong>390×844（移动）</strong> 两种视口下各过一遍。只测一个视口 = 未测。</li>
+<li><strong>数据必核</strong>：凡涉及计算的功能（TDEE、营养、容量、经期预测、统计），必须<strong>手算一组对照值</strong>与页面显示比对，误差为 0（或符合声明的舍入规则）。"看起来差不多" = 不通过。</li>
+<li><strong>缺陷清零</strong>：P0/P1 级缺陷（18.10 分级）必须清零才能上线；P2 级可带 ≤5 个上线，但必须在文档登记。</li>
+<li><strong>回归闭环</strong>：每修一个缺陷，必须重跑该模块<strong>全部</strong>用例（不是只验修的那一条），防止修复引入新问题。</li>
+</ol>
+
+<h3>18.1 测试环境准备</h3>
+<h4>① 本地环境</h4>
+<pre><code><span class="cm"># 数据库（Docker）</span>
+docker compose -f docker/docker-compose.dev.yml up -d postgres
+pnpm --filter @ash/db prisma migrate dev && pnpm --filter @ash/db run seed
+
+<span class="cm"># 应用</span>
+pnpm --filter web dev        <span class="cm"># http://localhost:3000</span>
+<span class="cm"># sidecar（测抓取/解析时）</span>
+docker compose --profile scraper up -d recipe-parser</code></pre>
+<h4>② 浏览器自动化工具</h4>
+<ul>
+<li>Agent 使用浏览器自动化能力（Playwright/Chromium）在右侧打开页面，逐页截图与点击。</li>
+<li>视口矩阵：<code>1440×900</code>（桌面）、<code>390×844</code>（移动）；每页两视口各截一张全页图。</li>
+<li>每次会话全程收集：<code>console.error</code>、<code>pageerror</code>、失败的 network 请求（status ≥400）——三者任一出现即记缺陷。</li>
+<li>脚本固化到 <code>scripts/e2e/</code>，可重复执行；探索性操作（AI 对话、拍照）允许手动/半自动补测。</li>
+</ul>
+<h4>③ 测试账号</h4>
+<table>
+<tr><th>账号</th><th>用途</th></tr>
+<tr><td><code>test-owner@ash.local</code>（主用户）</td><td>全部功能主测账号；导入 MiFitness 全量数据</td></tr>
+<tr><td><code>test-partner@ash.local</code>（伴侣）</td><td>双人功能：点菜、经期、可见性、互动；<strong>两人各开一窗口同时在线测同步</strong></td></tr>
+</table>
+
+<h3>18.2 测试数据导入清单（种子数据，<code>packages/db/seed/</code>）</h3>
+<table>
+<tr><th>数据</th><th>来源</th><th>量级要求</th><th>验收点</th></tr>
+<tr><td>动作库</td><td>wger fixtures（872 动作 + 2035 翻译）</td><td>全量</td><td>中文名覆盖率 ≥90%；按肌肉筛选返回非空</td></tr>
+<tr><td>MiFitness 运动记录</td><td><code>hlth_center_sport_record.csv</code></td><td>200 条全量</td><td><strong>导入两次，第二次 inserted=0 / skipped=200</strong>（幂等铁证）</td></tr>
+<tr><td>MiFitness 时序数据</td><td><code>hlth_center_fitness_data.csv</code>（221 万行）</td><td>全量</td><td>导入 &lt;30 分钟；重复导入 0 新增；抽 5 条心率时间与小米 App 一致</td></tr>
+<tr><td>MiFitness 日聚合</td><td><code>hlth_center_aggregated_fitness_data.csv</code></td><td>8742 条</td><td><code>daily_summary</code> 物化后步数/卡路里与原 CSV 一致</td></tr>
+<tr><td>食材库</td><td>手工种子 + USDA 子集</td><td>≥50 个高频食材（含 10 个带单位换算：1 碗米饭≈150g 等）</td><td>按名/别名/模糊三种方式都能搜到</td></tr>
+<tr><td>菜谱</td><td>手工种子 5 个 + URL 抓取 3 个 + AI 生成 1 个</td><td>≥9 个（含 1 个 20 字超长菜名、1 个无图、1 个含未匹配食材）</td><td>营养值手算复核 1 例；三种来源各自走通</td></tr>
+<tr><td>饮食日志</td><td>脚本生成</td><td>连续 14 天、每天 3–4 餐</td><td>趋势图/统计页有数据可看</td></tr>
+<tr><td>身体数据</td><td>脚本生成</td><td>连续 90 天体重 + 4 次围度</td><td>B5 回归分析可输出结论</td></tr>
+<tr><td>经期数据（伴侣号）</td><td>脚本生成</td><td>4 个完整周期（28/31/29/30 天）</td><td>预测误差 ≤3 天</td></tr>
+<tr><td>点菜/互动</td><td>脚本生成</td><td>≥5 条不同状态的点菜单</td><td>状态机各状态都有样本</td></tr>
+<tr><td>购物清单/库存/饮水</td><td>脚本生成</td><td>各 ≥10 条（含 2 件 3 天内临期）</td><td>临期提醒出现</td></tr>
+</table>
+<div class="callout accept"><strong>种子数据验收</strong>：执行 <code>pnpm --filter @ash/db run seed:verify</code>，输出各表行数与抽样校验结果，全绿才允许开始页面自测。</div>
+
+<h3>18.3 全路由 × 六状态测试矩阵</h3>
+<p>对 11.9 路由表的<strong>每一条路由</strong>，逐一验证六种状态（11.4）。下表为执行方式；结果逐格记录到测试报告。</p>
+<table>
+<tr><th>状态</th><th>怎么造</th><th>判什么</th></tr>
+<tr><td>加载</td><td>DevTools 节流连 Slow 3G 刷新</td><td>骨架屏形状与内容一致；无整页白屏；无布局跳动（CLS 目测）</td></tr>
+<tr><td>空</td><td>新注册空账号直接访问</td><td>一句说明 + 一个主操作按钮；无报错、无裸表格</td></tr>
+<tr><td>错误</td><td>停掉 postgres / sidecar 后操作</td><td>提示"哪一步失败"+ 重试按钮；<strong>不得暴露堆栈/SQL/字段名</strong></td></tr>
+<tr><td>离线</td><td>DevTools Offline</td><td>顶部离线条；缓存内容只读；不发请求（network 面板为证）</td></tr>
+<tr><td>极端数值</td><td>种子数据造：0 kcal、超目标 250%、12345 kcal、-200 kcal</td><td>进度环/条不溢出、数字不错位、无 NaN/undefined/Infinity</td></tr>
+<tr><td>超长中文</td><td>20 字菜名、15 字食材名、50 字备注</td><td>优先减少信息项；允许截断处必须有 ellipsis + title 全文；无横向滚动条</td></tr>
+</table>
+
+<h3>18.4 逐模块功能验收清单（点击路径 → 预期结果）</h3>
+<p><strong>格式</strong>：编号 · 操作路径 → 必须全部成立才算过。每一条都要留截图证据。</p>
+
+<h4>M1 认证与外壳</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M1-1</td><td>注册 → 邮箱/密码错误 3 种组合 → 正确注册 → 登出 → 登录</td><td>错误提示友好（不暴露"用户已存在"类信息）；注册成功跳首页；登出后访问 <code>/</code> 被重定向到 <code>/login</code></td></tr>
+<tr><td>M1-2</td><td>底部 6 Tab 逐个点击（移动视口）</td><td>全部到达正确路由；当前 Tab 高亮；触控区 ≥44×44</td></tr>
+<tr><td>M1-3</td><td>明暗主题切换 → 刷新</td><td>主题保持（偏好落库）；深色下地图应用 <code>--map-filter</code></td></tr>
+<tr><td>M1-4</td><td>键盘 Tab 遍历首页全部可点元素</td><td>每个元素有可见焦点环；无焦点陷阱；Esc 可关弹层</td></tr>
+</table>
+<h4>M2 首页 / 今日概览</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M2-1</td><td>打开首页</td><td>移动端首屏 ≥4 个信息块（Tab+日期条+主指标卡+快捷入口）；三环（摄入/消耗/步数）数据与当日日志一致</td></tr>
+<tr><td>M2-2</td><td>数字与单位检查</td><td>大数字 <code>tabular-nums</code> + 右对齐；单位/分母字号降一级且更灰</td></tr>
+<tr><td>M2-3</td><td>切日期（昨天/明天）</td><td>数据随之切换；未来日期不显示"已完成"类状态</td></tr>
+</table>
+<h4>M3 运动模块</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M3-1</td><td><code>/workouts/new</code> 手动录入一次户外跑（时长/距离/心率/卡路里）→ 保存 → 列表出现</td><td>字段完整保存；详情页配速 = 时长÷距离自动算出且正确</td></tr>
+<tr><td>M3-2</td><td>力量训练：新建 → 选动作（按肌肉"胸"筛选）→ 录 4 组（重量×次数×RIR）→ 保存</td><td>容量 = Σ(重量×次数) 手算一致；"从上次复制"预填正确</td></tr>
+<tr><td>M3-3</td><td>详情页图表：距离/时长、速度/配速切换、框选缩放</td><td>单位换算正确（min/km 显示为 X'XX"）；缩放后重置可用</td></tr>
+<tr><td>M3-4</td><td>GPX 导入（自备样例文件）→ 详情页地图</td><td>轨迹绘制、起终点标记、海拔剖面；超 3000 点有确认弹窗</td></tr>
+<tr><td>M3-5</td><td>MiFitness CSV 导入 → 导入页显示批次结果</td><td>显示 总行数/新增/跳过；<strong>再导一次，新增=0</strong></td></tr>
+<tr><td>M3-6</td><td>训练计划：建周计划（推拉腿）→ 日历投影</td><td>日历正确标记已完成/待完成；递进建议 = 上次重量+2.5kg 或次数+1</td></tr>
+<tr><td>M3-7</td><td>PR：录入一组超过历史最大重量 → 纪录页</td><td>新 PR 出现；1RM 按 Brzycki/Epley 手算一致</td></tr>
+<tr><td>M3-8</td><td>ACWR 卡片</td><td>比值 = 近7天/近28天负荷 手算一致；超 0.8–1.3 区间有提示</td></tr>
+</table>
+<h4>M4 身体与代谢</h4>
+<table>
+<tr><th>#</td><th>操作</th><th>预期</th></tr>
+<tr><td>M4-1</td><td>档案页改身高/体重/活动量/目标 → 保存</td><td>TDEE 目标即时重算；<strong>手算 Mifflin-St Jeor 与页面显示一致</strong>（±1 kcal 舍入内）</td></tr>
+<tr><td>M4-2</td><td>录入今天体重 → 曲线页</td><td>曲线新增点；7/30/90 天切换正确；移动平均值手算一致</td></tr>
+<tr><td>M4-3</td><td>B5 回归分析页</td><td>散点+拟合线渲染；输出文案中的缺口/掉秤数字与种子数据手算一致</td></tr>
+<tr><td>M4-4</td><td>睡眠/步数/静息心率/血氧/压力卡片</td><td>与 <code>daily_summary</code> 当日值一致；无数据显示空态而非 0</td></tr>
+</table>
+<h4>M5 饮食与菜谱</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M5-1</td><td>食材编辑器：输入数量 1.5 → 单位输入"碗"（不存在）→ 回车创建 → 食材输入"米饭"联想选中</td><td>"按回车创建"出现；创建后直接选中；下次输入"碗"能联想</td></tr>
+<tr><td>M5-2</td><td>新建菜谱（2 种食材 + 3 步）→ 保存 → 详情页</td><td>营养 = Σ(食材×用量÷份数) <strong>手算一致</strong>；未匹配食材项标黄</td></tr>
+<tr><td>M5-3</td><td>份量缩放 ×2 → ×0.5</td><td>食材量与营养同步缩放；分数显示正确（1/2 不是 0.5）</td></tr>
+<tr><td>M5-4</td><td>URL 抓取（3 个不同菜谱站）</td><td>JSON-LD 路径成功；名称/食材/步骤/图片齐全；图片已本地化（非外链）</td></tr>
+<tr><td>M5-5</td><td>烹饪模式 <code>?cook=</code></td><td>左右双栏独立滚动；点步骤划线；屏幕常亮开关存在；窄屏降级单栏</td></tr>
+<tr><td>M5-6</td><td>饮食日志：选菜谱记午餐 → 首页热量环</td><td>环进度增加量 = 菜谱每份热量×份数，<strong>手算一致</strong>；"和昨天一样"复制成功</td></tr>
+<tr><td>M5-7</td><td>备餐：把 3 个菜谱拖到本周 → 生成购物清单</td><td>清单聚合正确（同食材用量合并）；日期选择器有安排日着色</td></tr>
+<tr><td>M5-8</td><td>购物清单：左滑勾选（移动视口）→ 伴侣窗口</td><td>划线+完成时间；<strong>另一账号窗口 5 秒内同步打勾</strong></td></tr>
+<tr><td>M5-9</td><td>饮水：点 +200ml ×3 → 目标达成</td><td>进度环正确；达成有反馈；次日清零</td></tr>
+<tr><td>M5-10</td><td>库存：加 1 件 3 天后过期的鸡胸肉</td><td>临期提醒出现；推荐"能做的菜"列表非空</td></tr>
+</table>
+<h4>M6 拍照识别（AI 配置后）</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M6-1</td><td>拍/传一张菜品照片 → 四步向导</td><td>LOADING→INFO→PARSE→REVIEW 逐步可达；置信度低项红色标记</td></tr>
+<tr><td>M6-2</td><td>PARSE 步修正一道菜（改克重/换食材）→ 确认</td><td>修正结果记入饮食日志；修正回写食材库（别名或置信度更新）</td></tr>
+<tr><td>M6-3</td><td>未命中食材库的菜品</td><td>标记"AI 估算，待确认"；确认后转 confirmed</td></tr>
+</table>
+<h4>M7 双人协作（双窗口同开）</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M7-1</td><td>伴侣窗口点菜（选菜谱）→ 主窗口</td><td>主窗口收到通知；列表出现"待接单"</td></tr>
+<tr><td>M7-2</td><td>主窗口接单 → 完成 → 伴侣评价 5 星</td><td>状态机 pending→accepted→done 逐步正确；评价可见；统计数+1</td></tr>
+<tr><td>M7-3</td><td>一句话点菜（"想吃糖醋排骨"）</td><td>AI 匹配/生成菜谱候选；可一键关联</td></tr>
+<tr><td>M7-4</td><td>伴侣记录经期 4 周期 → 预测页</td><td>下次经期预测与历史均值算法一致；<strong>误差 ≤3 天</strong>；免责声明可见</td></tr>
+<tr><td>M7-5</td><td>可见性：伴侣把"身体数据"设为私有 → 主账号访问其主页 + 问 AI</td><td>页面不可见；<strong>AI 也读不到</strong>（护栏③）；改回共享后可见</td></tr>
+<tr><td>M7-6</td><td>PK 榜 / 连续打卡 / 互相点赞</td><td>数字与双方记录一致；点赞即时出现</td></tr>
+</table>
+<h4>M8 AI 助手</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M8-1</td><td>设置页填 DeepSeek 配置 → 测试连接</td><td>返回延迟与成功；Key 保存后只显 <code>sk-****xxxx</code>；数据库中密文存储（抽查 <code>ai_provider_config.api_key_enc</code> 非明文）</td></tr>
+<tr><td>M8-2</td><td>对话："我午饭吃了番茄炒蛋和一碗米饭"</td><td>出现<strong>预览卡片</strong>（不直接落库）→ 点确认 → 日志出现 2 条；audit_log 有记录</td></tr>
+<tr><td>M8-3</td><td>"帮我记一下今天跑了 5 公里，配速 5 分 30"</td><td>时长自动 = 5km × 5.5min = 27:30；预览确认后落库</td></tr>
+<tr><td>M8-4</td><td>"这周我练了几次？总共多少容量？"</td><td>数字与数据库 <code>COUNT</code>/<code>SUM</code> 手核一致</td></tr>
+<tr><td>M8-5</td><td>"撤销上一步"</td><td>上一条写入被回滚；audit_log 标 undone</td></tr>
+<tr><td>M8-6</td><td>语音输入（Web Speech）说一句记账</td><td>转写正确 → 同 M8-2 流程</td></tr>
+<tr><td>M8-7</td><td>删除 AI 配置 → 访问各 AI 入口</td><td>显示"尚未配置"引导；<strong>其余功能全部照常可用</strong></td></tr>
+<tr><td>M8-8</td><td>"生成上周健康周报"</td><td>周报中的数字与统计页一致；可保存/导出</td></tr>
+</table>
+<h4>M9 设置 / 我的 / 数据</h4>
+<table>
+<tr><th>#</th><th>操作</th><th>预期</th></tr>
+<tr><td>M9-1</td><td><code>/api/export</code> 导出全量数据</td><td>JSON+CSV 下载；抽查 3 条记录与库内一致</td></tr>
+<tr><td>M9-2</td><td>单位偏好改 kg→lb</td><td>全站重量显示换算正确（1kg=2.20462lb），包括历史图表</td></tr>
+<tr><td>M9-3</td><td>通知中心</td><td>点菜/经期/临期提醒齐全；可已读；未读数角标准确</td></tr>
+</table>
+
+<h3>18.5 性能与包体验收（硬指标，全部量化）</h3>
+<table>
+<tr><th>指标</th><th>门槛</th><th>测量方式</th></tr>
+<tr><td>首屏主 chunk</td><td>≤262KB gzip</td><td>CI bundle 断言（构建产物清单）</td></tr>
+<tr><td>LCP（Slow 4G 节流）</td><td>≤2.5s</td><td>Lighthouse 移动档 ×3 取中位</td></tr>
+<tr><td>INP</td><td>≤200ms</td><td>点击/输入实测</td></tr>
+<tr><td>CLS</td><td>≤0.1</td><td>Lighthouse</td></tr>
+<tr><td>全部路由 console error</td><td><strong>0 条</strong></td><td>自动化逐路由收集</td></tr>
+<tr><td>失败 network 请求（≥400，除预期 401）</td><td><strong>0 条</strong></td><td>同上</td></tr>
+<tr><td>移动端帧率（中端安卓或 4×CPU 节流模拟）</td><td>≥30fps</td><td>滚动+进场动画期间采样</td></tr>
+<tr><td>连切 10 条路由内存增长</td><td>&lt;20MB</td><td>performance.memory 采样</td></tr>
+<tr><td>无横向溢出</td><td>全部路由 <code>scrollWidth ≤ clientWidth</code></td><td>脚本断言</td></tr>
+<tr><td>列表长数据（1000 条运动记录）</td><td>滚动不卡顿、首屏渲染 &lt;1s</td><td>分页/虚拟化为证</td></tr>
+</table>
+
+<h3>18.6 UI 成熟度验收（第 11 章 9 判据的执行方式）</h3>
+<table>
+<tr><th>#</th><th>判据</th><th>怎么量（不许目测）</th></tr>
+<tr><td>1</td><td>字号 ≤7 且全来自 <code>--fs-*</code></td><td>脚本扫 computed style 的 font-size 集合，去重后数量 ≤7，且每个值能映射回令牌</td></tr>
+<tr><td>2</td><td>圆角只来自 4 个 <code>--r-*</code></td><td>扫 border-radius 集合 ⊆ {6,12,20,999}px</td></tr>
+<tr><td>3</td><td>卡片内边距 ≤2 种</td><td>抽样全部卡片 padding 值去重 ≤2</td></tr>
+<tr><td>4</td><td>移动端首屏信息块 ≥4</td><td>390 视口首屏截图数区块（Tab/日期条/主卡/快捷入口/次级卡）</td></tr>
+<tr><td>5</td><td>全部路由 0 console error</td><td>自动化收集（同 18.5）</td></tr>
+<tr><td>6</td><td>无横向溢出</td><td>脚本断言（同 18.5）</td></tr>
+<tr><td>7</td><td>触控 ≥44×44</td><td>扫全部可点元素 bounding box</td></tr>
+<tr><td>8</td><td>正文对比度 ≥4.5:1</td><td>axe-core 扫描，0 条 color-contrast 违规</td></tr>
+<tr><td>9</td><td>键盘可达</td><td>Tab 巡游每页，停靠点数 = 可交互元素数；无焦点陷阱</td></tr>
+</table>
+<p>另：11.8 的 12 条「练手特征」逐条对照全站截图人工复核，逐条打勾留档。</p>
+
+<h3>18.7 兼容性与真机</h3>
+<table>
+<tr><th>环境</th><th>要求</th></tr>
+<tr><td>Chrome / Edge 最新版（桌面）</td><td>全功能通过</td></tr>
+<tr><td>Android WebView（Capacitor 壳，P5 后）</td><td>全功能通过；相机/推送/文件可用</td></tr>
+<tr><td>微信内置浏览器打开（分享场景）</td><td>核心页面可读不白屏</td></tr>
+<tr><td><code>prefers-reduced-motion: reduce</code></td><td>全部动效静止/降级；Lenis 不建；无内容缺失</td></tr>
+<tr><td>软渲染/无 WebGL（<code>?nofx=1</code> 强制模拟）</td><td>整层不建 canvas；CSS 构图无空洞（P6 后）</td></tr>
+</table>
+
+<h3>18.8 安全与隐私验收</h3>
+<table>
+<tr><th>#</th><th>检查项</th><th>预期</th></tr>
+<tr><td>S1</td><td>未登录访问任意 <code>(app)</code> 路由与 API</td><td>页面重定向登录；API 一律 401</td></tr>
+<tr><td>S2</td><td>伴侣 ID 直接拼 URL 访问私有数据（如 <code>/workouts/[对方id]</code>、API 带对方 userId）</td><td>403/404；服务端强制 visibility 过滤（不只前端隐藏）</td></tr>
+<tr><td>S3</td><td>大模型 Key</td><td>DB 密文；前端永不出现明文；AI 调用全部走服务端（network 面板无直连 LLM 厂商请求）</td></tr>
+<tr><td>S4</td><td>表单注入</td><td>菜名输入 <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> 被转义；Markdown 渲染经 sanitize</td></tr>
+<tr><td>S5</td><td>文件上传</td><td>非图片类型拒绝；超限拒绝；文件名不直接落盘（重命名为 key）</td></tr>
+<tr><td>S6</td><td>CSRF/CORS</td><td>写接口校验同源；API 不对任意源开放</td></tr>
+<tr><td>S7</td><td>备份</td><td>cron <code>pg_dump</code> 产物存在且非 0 字节；<strong>每月恢复演练一次</strong>（恢复到临时库抽表核对行数）</td></tr>
+</table>
+
+<h3>18.9 缺陷分级与修复流程</h3>
+<table>
+<tr><th>级别</th><th>定义</th><th>处置</th><th>示例</th></tr>
+<tr><td><strong>P0 阻断</strong></td><td>核心流程断、数据错、数据丢</td><td>立即修，修完回归全模块；<strong>不清零禁止上线</strong></td><td>记账不落库、营养算错、导入重复数据、401 绕过</td></tr>
+<tr><td><strong>P1 严重</strong></td><td>功能可用但明显错误/体验断裂</td><td>上线前必须清零</td><td>图表单位错、状态机跳错、同步不生效、console error</td></tr>
+<tr><td><strong>P2 一般</strong></td><td>观感/边角问题</td><td>可带 ≤5 个上线，登记在案</td><td>间距不统一、某空态文案不佳</td></tr>
+</table>
+<pre><code>缺陷处理流：发现（截图+复现步骤+console 日志）→ 登记 defects.md（级别/模块/证据）
+→ 修复 → 重跑本模块全部用例 → 重跑 18.5/18.6 全局门禁 → 关闭
+每周/每阶段结束汇总：未关闭 P0/P1 数 = 0 才可推进</code></pre>
+
+<h3>18.10 上线放行硬门槛（Hard Gate，全部满足才允许部署到生产）</h3>
+<table>
+<tr><th>类别</th><th>门槛</th></tr>
+<tr><td>功能</td><td>18.4 全部模块用例 100% 通过，证据齐全</td></tr>
+<tr><td>数据</td><td>18.2 种子验收全绿；全部计算项手核一致；幂等导入铁证在案</td></tr>
+<tr><td>状态</td><td>18.3 全路由 × 六状态矩阵全过</td></tr>
+<tr><td>性能</td><td>18.5 全部量化指标达标</td></tr>
+<tr><td>UI</td><td>18.6 九判据全过 + 12 练手特征复核全勾</td></tr>
+<tr><td>安全</td><td>18.8 S1–S7 全过</td></tr>
+<tr><td>缺陷</td><td>P0/P1 = 0；P2 ≤5 且登记</td></tr>
+<tr><td>运维</td><td>备份脚本已跑 7 天有产物；恢复演练 ≥1 次成功；Uptime Kuma 已配；内存/Swap 告警已配</td></tr>
+<tr><td>合规</td><td>医疗免责声明上线（经期/热量页）；域名备案完成或明确走 IP+非标端口</td></tr>
+</table>
+
+<h3>18.11 测试报告模板（每模块一份，存 <code>docs/acceptance/&lt;模块&gt;/report.md</code>）</h3>
+<pre><code># 验收报告 · &lt;模块名&gt; · &lt;日期&gt; · &lt;执行人:Agent&gt;
+## 环境：commit &lt;hash&gt; / 视口 1440×900 + 390×844 / 数据集 seed-v&lt;n&gt;
+## 用例结果
+| 用例 | 结果 | 证据（截图/日志路径） | 备注 |
+| M3-1 | ✅/❌ | ./m3-1-desktop.png ./m3-1-mobile.png | |
+## console / network 异常：0 条（或清单）
+## 数据核验：&lt;手算式 → 页面值 → 是否一致&gt;
+## 缺陷：新发现 &lt;n&gt;（P0:… P1:… P2:…），关闭 &lt;n&gt;
+## 结论：通过 / 不通过（原因）</code></pre>
+<blockquote>所有报告 + 缺陷登记 + 证据目录齐备后，由 Agent 输出<strong>上线评估总结</strong>：逐项对照 18.10 硬门槛打勾，全部 ✅ 才执行生产部署（10.3 更新流程）。</blockquote>
+</section>
+<hr class="sep">
+<!-- ==================== 19 华丽版前端与 3D 效果扩展蓝图 ==================== -->
+<section id="s19">
+<h2><span class="no">19</span>华丽版前端与 3D 效果扩展蓝图（下一目标）</h2>
+<blockquote><strong>本章是当前阶段的目标：</strong>在 P0–P5 功能与第 16 章基础 3D（S1–S6 已落地初版）之上，把前端观感从"企业级"推到"<strong>华丽</strong>"——更多复杂高级 3D 效果、更有记忆点的场景。
+<strong>约束不变</strong>：双表面规则（11.1）、性能红线（11.7）、降级阶梯、CSS 回落契约仍然有效——华丽是 standard/full 档的特权，calm 档与软渲染设备永远走静态构图。素材全部来自 <code>前端参考/</code> 本地副本（4.12/16.7）+ 本章新增的少量选型。</blockquote>
+
+<h3>19.0 现状盘点（已有什么 → 本章加什么）</h3>
+<table>
+<tr><th>已有（<code>packages/three/src/</code>）</th><th>状态</th><th>本章动作</th></tr>
+<tr><td><code>DumbbellProgress3D.tsx</code>（S1 哑铃主卡）</td><td>初版</td><td>材质/光照升级 + 挥动残影 + PR 庆祝编排（19.2 P-首页、19.3 S8）</td></tr>
+<tr><td><code>MacroRing3D.tsx</code>（S3 营养环）+ <code>arcs/macro-arc.ts</code></td><td>初版</td><td>发光材质 + 滚动联动填充 + 悬浮粒子（19.2 P-饮食）</td></tr>
+<tr><td><code>MuscleMap2D.tsx</code>（S4 肌肉热力 2D）</td><td>已落地</td><td>升级路径：GLB 3D 人体（19.3 S11）</td></tr>
+<tr><td><code>FoodGap3D.tsx</code>（S2 食材拆解）+ <code>scenes/food-gaps.ts</code></td><td>初版</td><td>选中描边/连线/标签完善 + 门户视口扩展（19.3 S10）</td></tr>
+<tr><td><code>LoadSurface3D.tsx</code>（S5 负荷曲面）</td><td>初版</td><td>顶点色渐变 + 扫描线动效（19.2 P-统计）</td></tr>
+<tr><td><code>CameraRelay3D.tsx</code>（S6 相机接力）+ <code>camera-choreography.ts</code></td><td>初版</td><td>扩展接力航线到全部叙事场景（19.4⑥）</td></tr>
+<tr><td><code>capability.ts</code> / <code>flag.ts</code>（能力探测 + Feature Flag）</td><td>已落地</td><td>新增效果全部挂同一套 flag 与三档降级</td></tr>
+</table>
+
+<h3>19.1 华丽度设计原则（4 条）</h3>
+<ol>
+<li><strong>华丽 = 材质 × 光照 × 动效编排 × 场景纵深</strong>，不是堆特效数量。每页最多 1 个"主角效果"，其余都是衬托（沿用 16.1 原则①）。</li>
+<li><strong>两档华丽</strong>：standard 档获得"材质可信 + 动效编排"（70% 观感）；full 档追加"粒子 + 光效 + 折射"（最后 30%）。中端安卓 standard 档也要明显比现在好看。</li>
+<li><strong>数据类仍优先</strong>：新增华丽效果全部是氛围层，掉帧时按降级顺序先关它们，S1–S6 数据场景永远最后关。</li>
+<li><strong>每个新效果进文档先登记</strong>：挂载点、数据语义、代价（ms/帧）、降级替身，四要素不齐不准动工。</li>
+</ol>
+
+<h3>19.2 页面级华丽升级清单（逐页）</h3>
+<table>
+<tr><th>页面</th><th>主角效果（3D/动效）</th><th>衬托效果（DOM/motion）</th><th>素材来源</th></tr>
+<tr><td><strong>首页 /</strong></td><td>S1 哑铃升级：影棚三点光（Lightformer 条光）+ 铸铁/不锈钢材质库 + 接地柔影；<strong>完成度变化时哑铃片"飞入装配"动画</strong>（弹簧位姿插值）</td><td>三环（animata ring-chart）数字滚动（NumberTicker）；卡片 BlurFade 进场；MagicCard 鼠标辉光</td><td>drei Environment/Lightformer/AccumulativeShadows、motion/three</td></tr>
+<tr><td><strong>运动 /workouts</strong></td><td>运动页顶部深色卡：<strong>3D 心率曲线地形</strong>（近 7 天心率为高度的微型山脊，顶点色=心率区间五色）</td><td>FluidTabs 日/周/月切换；列表 transition-list 交错进场</td><td>程序化 heightfield（同 S5 技术）</td></tr>
+<tr><td><strong>运动详情 /workouts/[id]</strong></td><td><strong>3D 轨迹飘带</strong>：GPX 路线拉成发光丝带（TubeGeometry + 顶点色=配速），相机缓慢环绕；无 GPX 时用心率飘带</td><td>ScrollProgress 顶栏渐隐；Chart.js hoverLine</td><td>three TubeGeometry；2D 降级 = 现有 Leaflet 地图</td></tr>
+<tr><td><strong>菜谱详情 /recipes/[slug]</strong></td><td>S2 拆解完善 + <strong>portal 视口</strong>（19.3 S10，full 档）</td><td>flip-card（正面图/背面营养）；步骤 ScrollProgress</td><td>drei MeshPortalMaterial</td></tr>
+<tr><td><strong>饮食 /nutrition</strong></td><td>S3 营养环升级：环体发光（emissive + 加法辉光贴片）+ <strong>滚动联动填充</strong>（motion/three，环随 rail 进度充盈）+ 环周 Sparkles 微粒</td><td>DonutChart 图例行；MetaRow 元信息</td><td>drei Sparkles、motion/three</td></tr>
+<tr><td><strong>统计 /stats</strong></td><td>S5 负荷曲面升级：顶点色蓝→红渐变 + <strong>时间扫描线</strong>（一道光面沿时间轴扫过，扫到处隆起发光）</td><td>Bento 网格（animata bento-grid）；Gauge 仪表盘（BMI/心率区间）</td><td>程序化着色器 uniform 动画</td></tr>
+<tr><td><strong>身体 /body</strong></td><td>体重曲线卡：<strong>3D 水晶柱阵</strong>（90 天体重为柱高，玻璃感 MeshPhysicalMaterial，standard 档）</td><td>围度 DonutChart；animatedtimeline 里程碑</td><td>Instances + physical material</td></tr>
+<tr><td><strong>AI /ai</strong></td><td><strong>光核陪伴体</strong>（19.3 S12）：说话/思考时脉动的 shader 光球</td><td>消息 BlurFade 逐条；工具卡片 shine-border</td><td>@paper-design/shaders</td></tr>
+<tr><td><strong>点菜 /dishes</strong></td><td>—（数据页，不加 3D）</td><td>状态机流转用 motion layout 动画；接单时 confetti 侧喷</td><td>magicui confetti</td></tr>
+<tr><td><strong>登录 /login</strong></td><td><strong>全屏氛围背景</strong>：paper-shaders 渐变流光（2D、轻量）+ 哑铃剪影缓慢旋转（静帧序列 3 张交叉淡入，非实时 3D）</td><td>表单 BlurFade；按钮 shimmer-button</td><td>paper-shaders（2D canvas，移动端也可承受）</td></tr>
+</table>
+
+<h3>19.3 新增华丽场景 S7–S12</h3>
+<table>
+<tr><th>场景</th><th>挂载点</th><th>效果描述</th><th>技术</th><th>档位</th></tr>
+<tr><td><strong>S7 今日之环·汇聚开场</strong></td><td>首页主卡（首次进入时）</td><td>进入首页 1.2s 内：数百个光粒从屏幕四周汇聚成三环雏形 → 环落定后粒子散作 Sparkles 常驻。给"每天打开 App"一个仪式感</td><td>drei Sparkles + motion/three 编排（位置 MotionValue → 目标环参数）；calm 档 = 环直接淡入</td><td>full</td></tr>
+<tr><td><strong>S8 PR 破纪录庆祝</strong></td><td>运动详情/纪录页（事件触发）</td><td>哑铃缓慢挥动一次（旋转补间 + <code>Trail</code> 残影拉长）→ 定格瞬间爆 confetti 粒子 + 数字滚动到新纪录。全程 ≤2.5s，可跳过</td><td>Trail + magicui confetti（canvas 版）+ NumberTicker</td><td>standard+</td></tr>
+<tr><td><strong>S9 食材星云</strong></td><td>/foods 食材库页头（full 档桌面）</td><td>常用食材图标成 3D 环绕球（icon-cloud 式），自转 + 悬停放大 + 点击筛选；移动端降级为 marquee 横滚</td><td>magicui icon-cloud（cobe/three）；移动端直接不渲染</td><td>full 桌面</td></tr>
+<tr><td><strong>S10 锅下世界·门户视口</strong></td><td>菜谱详情 S2 拆解台</td><td>拆解台中央一口锅，锅盖掀开的瞬间是 <code>MeshPortalMaterial</code> 视口——里面是这个菜谱所有食材的微缩场景（悬浮 + 标签）。掀开/合上可反复玩</td><td>drei MeshPortalMaterial（第二套场景图）；standard 档 = 直接展开食材列表动画</td><td>full</td></tr>
+<tr><td><strong>S11 3D 人体·热力升级</strong></td><td>运动页顶部卡（S4 的升级位）</td><td>GLB 人体模型（正/背两面可翻转）按近 30 天训练部位渐变着色（emissive 热力），点肌肉弹该部位动作清单；<strong>MuscleMap2D 保留为 standard 档与降级版</strong></td><td>需找一个可商用/CC0 低模人体 GLB（≤2MB，Meshopt）；无合适资产前不动工（16.1 原则④）</td><td>standard+</td></tr>
+<tr><td><strong>S12 AI 光核</strong></td><td>/ai 对话页顶</td><td>一枚 shader 光球：待机时缓慢呼吸，AI 思考时加速脉动并变色（蓝→紫），语音播放时随音量起伏。是全站唯一的"活物"</td><td>@paper-design/shaders（2D 整屏 shader 装进圆形容器，带透明背景改造）或自定义 GLSL（30 行内）</td><td>standard+</td></tr>
+</table>
+
+<h3>19.4 效果技术追加（在 16.3 基础上的变化）</h3>
+<table>
+<tr><th>技术</th><th>16.3 结论</th><th>本章调整</th><th>理由/约束</th></tr>
+<tr><td>drei <code>Sparkles</code> / <code>Trail</code> / <code>Float</code></td><td>已采用</td><td>扩大使用面（S7/S8/饮食环）</td><td>代价低、华丽感知强</td></tr>
+<tr><td><code>MeshPortalMaterial</code></td><td>放弃</td><td><strong>解禁，仅限 S10 一处</strong></td><td>单点使用时代价可控（中）；是最"魔法"的效果</td></tr>
+<tr><td>折射玻璃（MeshPhysicalMaterial clearcoat 级）</td><td>放弃 Transmission</td><td>standard 档用 <strong>clearcoat 假玻璃</strong>（身体页水晶柱）</td><td>真折射仍禁止（每帧重渲染）</td></tr>
+<tr><td>@paper-design/shaders</td><td>未用</td><td>采用 2–3 个预设（登录背景、AI 光核）</td><td>2D shader 代价低；注意它自带不透明背景，需包圆角容器 + <code>speed=0</code> 接统一时钟（16.5 坑 #3 同源）</td></tr>
+<tr><td>confetti（canvas）</td><td>未用</td><td>S8 / 目标达成 / 点菜接单</td><td>瞬时效果，无常驻成本</td></tr>
+<tr><td>相机接力航线</td><td>S6 初版</td><td>扩展：首页哑铃 → 运动详情飘带 → 统计曲面 三点一线</td><td>沿用唯一 Canvas + View 架构（16.4①② 不变）</td></tr>
+<tr><td>theatre.js 关键帧编排</td><td>不引 core</td><td>维持不引；S7/S8 编排用 motion/three + 自写插值</td><td>AGPL 仅限 studio 且只 dev 用，收益不值</td></tr>
+<tr><td>realism-effects / GPGPU 流体 / 帧序列</td><td>放弃</td><td><strong>维持放弃</strong></td><td>与中端安卓 30fps、3Mbps 硬冲突，本章不翻案</td></tr>
+</table>
+
+<h3>19.5 实施批次（每批独立可验收，顺序执行）</h3>
+<table>
+<tr><th>批次</th><th>内容</th><th>预计</th><th>验收标准（全绿才进下一批）</th></tr>
+<tr><td><strong>B1 材质与光</strong></td><td>S1 哑铃：影棚三点光 + 材质库（铸铁/不锈钢）+ AccumulativeShadows 接地影；首页装配动画</td><td>2–3 天</td><td>① 首帧 &lt;1.5s（3Mbps 模拟）；② standard 档 30fps 不降；③ 截图对比升级前后，金属拉丝与接触影肉眼可见；④ calm 档静态构图无空洞</td></tr>
+<tr><td><strong>B2 动效编排</strong></td><td>S7 汇聚开场 + S8 PR 庆祝 + 饮食环滚动联动 + Sparkles 常驻</td><td>2–3 天</td><td>① 开场 ≤1.2s 且可跳过（二次访问不再播放，localStorage 标记）；② 同帧 rAF ≤1；③ reduced-motion 下全部跳过；④ 庆祝不打断页面操作（pointer-events 不挡）</td></tr>
+<tr><td><strong>B3 场景纵深</strong></td><td>运动详情 3D 飘带 + 统计曲面扫描线 + 身体页水晶柱 + 登录页流光背景</td><td>3–4 天</td><td>① 三个页面双视口截图留档；② 各场景 draw call ≤120 / 三角面 ≤300k（full）；③ 切页接力无黑帧（连切 5 次录屏复核）；④ 3D 分包 ≤420KB gzip 仍成立</td></tr>
+<tr><td><strong>B4 魔法时刻</strong></td><td>S10 门户视口 + S11 3D 人体（找到合规 GLB 后）+ S12 AI 光核 + S9 食材星云（桌面）</td><td>3–5 天</td><td>① 门户掀合 20 次无泄漏（显存采样稳定）；② 人体 GLB ≤2MB 且 MANIFEST 登记许可；③ 光核与语音音量联动可见；④ S9 移动端确认不渲染（无 canvas 节点）</td></tr>
+</table>
+<blockquote class="warn">每批结束都跑第 18 章门禁的相关子集（console 0 错、性能红线、降级契约）。<strong>任何一批导致 standard 档跌破 30fps，当批效果先砍再议。</strong></blockquote>
+
+<h3>19.6 素材与许可清单（动工前逐项确认）</h3>
+<table>
+<tr><th>素材</th><th>来源</th><th>许可</th><th>状态</th></tr>
+<tr><td>animata / magicui / motion / R3F / drei / postprocessing</td><td><code>前端参考/20-3D融合参考/</code></td><td>MIT / Zlib</td><td>✅ 可用</td></tr>
+<tr><td>@paper-design/shaders</td><td>同上 <code>shaders/</code></td><td>Apache-2.0</td><td>✅ 可用</td></tr>
+<tr><td>confetti / icon-cloud（magicui registry 内）</td><td>同上 <code>magicui/registry/</code></td><td>MIT</td><td>✅ 可用</td></tr>
+<tr><td>低模人体 GLB（S11）</td><td>Poly Haven / Poly Pizza / Quaternius（均为 CC0 的主要来源）</td><td>待选定资产后确认</td><td>⚠️ 未选定；选定后登记 MANIFEST（license/credit/sourceUrl/triangles）</td></tr>
+<tr><td>59 效果项目索引</td><td><code>前端参考/效果快览/清单.md</code></td><td>逐个确认</td><td>ℹ️ 想找新灵感先翻这份；引用前回 GitHub 核 LICENSE</td></tr>
+<tr><td>realism-effects 等 4 个 21-高级效果仓库</td><td><code>前端参考/21-高级效果参考/</code></td><td>本地副本无 LICENSE</td><td>⛔ 本章维持放弃，不引入</td></tr>
+</table>
+</section>
+<footer>
+运动健康 · AI Sports Health 完整开发规格说明 v1.4 ｜ 2026-10-15 ｜ 单一事实来源，交给 AI 实现与验收时以本文档为唯一依据
+</footer>
+</main>
+</div>
+<script>
+// 侧边导航滚动高亮
+const links=[...document.querySelectorAll('nav#toc a')];
+const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting){
+    links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id));
+  }});
+},{rootMargin:'-10% 0px -80% 0px'});
+secs.forEach(s=>io.observe(s));
+</script>
+</body>
+</html>

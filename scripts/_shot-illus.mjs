@@ -1,0 +1,21 @@
+import { chromium } from 'playwright';
+import { pathToFileURL } from 'node:url';
+import { mkdirSync } from 'node:fs';
+const FILE='D:/baiduwangpandl/personalWork/软件/_mock/插图原型.html';
+const OUT='D:/baiduwangpandl/personalWork/软件/_shots/illus/';
+mkdirSync(OUT,{recursive:true});
+const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:1280,height:1000},deviceScaleFactor:2});
+const errs=[];
+p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+p.on('pageerror',e=>errs.push('pageerror: '+e.message));
+await p.goto(pathToFileURL(FILE).href,{waitUntil:'load'});
+await p.waitForTimeout(700);
+await p.screenshot({path:OUT+'page.png',fullPage:true});
+// 单独裁出大图与卡片
+const a=await p.$('#artMain'); if(a) await a.screenshot({path:OUT+'art-main.png'});
+const c=await p.$('#artCard'); if(c) await c.screenshot({path:OUT+'art-card.png'});
+const h=await p.$('#artHero'); if(h) await h.screenshot({path:OUT+'art-hero.png'});
+const dk=await p.$('#artDark'); if(dk) await dk.screenshot({path:OUT+'art-dark.png'});
+console.log(JSON.stringify({errs},null,2));
+await b.close();

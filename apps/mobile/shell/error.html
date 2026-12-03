@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <title>连不上 PC 上的运动健康页面</title>
+    <!--
+      壳（Capacitor）的「连不上服务器」诊断页 —— server.errorPath 指向本文件。
+
+      · 由 apps/mobile/shell/error.html 构建时注入：把下方占位符替换成
+        出包时解析到的 server.url（见 scripts/build-apk.mjs 第 1b 步）。
+      · 自包含：不引用任何外链 / 字体 / 框架，断网也能完整显示。
+      · 它不是 App 的错误弹窗，而是**整页替换**：WebView 加载 server.url 失败时才会出现本页。
+      · 「重试进入」是整页导航到 http://…，从 https://localhost 跳到 http 不受混合内容限制
+        （WebView 允许 navigation，不允许的是子资源）。
+      · 不写任何密钥；这里只展示地址与浏览器环境事实。
+    -->
+    <style>
+      :root {
+        --bg: #f4f6f8;
+        --card: #ffffff;
+        --ink: #1c2024;
+        --ink-2: #4a5058;
+        --ink-3: #767d86;
+        --line: #e3e8ee;
+        --accent: #2f6df6;
+        --danger: #d93a3f;
+        --ok: #19a463;
+        --warn: #b26a00;
+        --canvas: #eef1f4;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC',
+          'Microsoft YaHei', system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.6;
+        padding: calc(16px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+      }
+      .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+      /* flex 子项默认 min-width:auto，长命令/长 URL 会把整页撑出屏幕；压成 0 让它正常收缩 */
+      .wrap > * { min-width: 0; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 16px;
+        min-width: 0;
+      }
+      .head { display: flex; align-items: center; gap: 10px; }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: 0 0 auto; }
+      h1 { font-size: 18px; line-height: 1.35; margin: 0; font-weight: 700; }
+      .sub { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        word-break: break-all;
+      }
+      label { display: block; font-size: 13px; color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
+      input[type='url'],
+      input[type='text'] {
+        width: 100%;
+        min-height: 46px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg);
+        color: var(--ink);
+        padding: 10px 12px;
+        font-size: 15px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+      .hint { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); }
+      .hint.ok { color: var(--ok); }
+      .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+      button {
+        min-height: 48px;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 10px 14px;
+        font-family: inherit;
+      }
+      button.primary { background: var(--accent); color: #fff; }
+      button.primary:active { filter: brightness(0.92); }
+      button.outline { background: var(--card); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+      button.ghost { background: var(--canvas); color: var(--ink-2); }
+      button:active { filter: brightness(0.96); }
+      .lead {
+        background: color-mix(in srgb, var(--accent) 9%, var(--card));
+        border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+        border-radius: 14px;
+        padding: 12px 14px;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .lead strong { color: var(--ink); }
+      h2 { font-size: 15px; margin: 0 0 10px; font-weight: 700; }
+      ol { margin: 0; padding-left: 20px; }
+      ol > li { margin: 0 0 12px; }
+      ol > li:last-child { margin-bottom: 0; }
+      .why { color: var(--ink-3); font-size: 12px; margin-top: 4px; }
+      pre {
+        background: var(--canvas);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 8px 0 0;
+        max-width: 100%;
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--ink-2);
+        /* 手机上不横向滚动：长命令按字符折行，整条都能看见/复制 */
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      code.inline {
+        background: var(--canvas);
+        border-radius: 6px;
+        padding: 1px 5px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+      }
+      .diag {
+        -webkit-user-select: text;
+        user-select: text;
+        background: var(--canvas);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--ink-2);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .copy-state { font-size: 12px; color: var(--ok); min-height: 18px; }
+      .footer { text-align: center; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+      .warn { color: var(--warn); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <section class="card">
+        <div class="head">
+          <span class="dot" aria-hidden="true"></span>
+          <h1>连不上 PC 上的运动健康页面</h1>
+        </div>
+        <p class="sub">
+          这个 App 只是「壳」，界面和数据都从 PC 上的网页加载。现在<strong>连不上那台电脑</strong>，所以先显示这个本地页面，
+          而不是白屏。按下面清单一条条排，多半是网络或防火墙。
+        </p>
+
+        <div class="lead" style="margin-top: 12px">
+          <strong>最快的一步：</strong>先用<strong>手机浏览器</strong>打开下面这个地址。<br />
+          能打开 → 网络是通的，问题在 App（回到本页点「重试进入」）；<br />
+          打不开 → 是网络 / 防火墙问题，按第 2、3 条排查。
+        </div>
+
+        <div style="margin-top: 14px">
+          <label for="serverUrl">要连接的地址（可改成 PC 当前的局域网地址）</label>
+          <input
+            id="serverUrl"
+            type="url"
+            inputmode="url"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            value="__ASH_SERVER_URL__"
+            placeholder="http://192.168.1.5:3100"
+          />
+          <p class="hint" id="defaultHint">
+            出包时写入的默认地址：<span class="mono" id="defaultUrl">__ASH_SERVER_URL__</span>
+          </p>
+        </div>
+
+        <div class="btns">
+          <button class="primary" id="retryBtn" type="button">重试进入</button>
+          <button class="outline" id="browserBtn" type="button">用浏览器打开</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>按顺序排查</h2>
+        <ol>
+          <li>
+            <strong>PC 上的 web 服务没开着（最常见）。</strong>
+            <span class="why">App 连的那台电脑必须一直跑着网页服务；关掉命令行窗口、电脑睡眠/关机都会连不上。</span>
+            <pre>cd D:\baiduwangpandl\personalWork\软件\ai-sports-health\apps\web
+$env:NEXT_DIST_DIR='.next-dev'
+npx next dev -H 0.0.0.0 -p 3100</pre>
+            <span class="why">看到 Ready / Local: http://localhost:3100 就算起来了；窗口别关。</span>
+          </li>
+          <li>
+            <strong>Windows 防火墙把手机挡在外面。</strong>
+            <span class="why">
+              电脑桌面（<code class="inline">D:\baiduwangpandl\personalWork\软件\</code>）上有
+              <strong>「修复手机连不上（管理员）.bat」</strong>：<span class="warn">右键 → 以管理员身份运行</span>，
+              跑完回本页点「重试进入」。
+            </span>
+            <span class="why">不方便找脚本时，用管理员 PowerShell 执行下面这条（只需一次）：</span>
+            <pre>New-NetFirewallRule -DisplayName "AI Sports Health web 3100" -Direction Inbound -Protocol TCP -LocalPort 3100 -Action Allow -Profile Private,Public</pre>
+            <span class="why">
+              仍然不行时把「当前网络」从「公用」改成「专用」：设置 → 网络和 Internet → WLAN → 当前网络属性 →
+              网络配置文件改成「专用」；然后让开发检查防火墙里 node.exe 的<strong>阻止(Block)</strong>规则。
+            </span>
+          </li>
+          <li>
+            <strong>手机和 PC 不在同一个 WiFi，或路由器开了「AP 隔离」。</strong>
+            <span class="why">
+              两边的 IP 都应该是 <code class="inline">192.168.1.x</code>。手机热点、访客 WiFi、公司网络都不行。
+              手机浏览器打不开、但 PC 自己 localhost 能打开，多半就是 AP 隔离——路由器后台关掉「AP 隔离 / 无线隔离」。
+            </span>
+            <span class="why">另外关掉手机上的 VPN / 加速器 / 代理再试。</span>
+          </li>
+          <li>
+            <strong>PC 的 IP 变了（路由器重启后常见）。</strong>
+            <span class="why">
+              默认地址是出包时写死的：<span class="mono" id="defaultUrl2">__ASH_SERVER_URL__</span>。
+              在 PC 上查当前 WLAN IPv4：
+            </span>
+            <pre>Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -like '*WLAN*' } | Select-Object InterfaceAlias,IPAddress</pre>
+            <span class="why">把新地址填到上面的输入框，点「重试进入」；长期用还要让开发按新地址重出 APK。</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2 style="margin: 0">诊断信息（可长按复制）</h2>
+          <button class="ghost" id="copyBtn" type="button" style="min-height: 36px; font-size: 13px; padding: 6px 10px">
+            复制诊断信息
+          </button>
+        </div>
+        <p class="copy-state" id="copyState"></p>
+        <pre class="diag" id="diagText">收集诊断信息…</pre>
+      </section>
+
+      <p class="footer">运动健康测试版 · 连不上服务器时显示的本地区</p>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var STORAGE_KEY = 'ash.shell.serverUrl';
+        var DEFAULT_URL = '__ASH_SERVER_URL__';
+
+        var input = document.getElementById('serverUrl');
+        var defaultUrlEl = document.getElementById('defaultUrl');
+        var defaultUrl2El = document.getElementById('defaultUrl2');
+        var retryBtn = document.getElementById('retryBtn');
+        var browserBtn = document.getElementById('browserBtn');
+        var copyBtn = document.getElementById('copyBtn');
+        var copyState = document.getElementById('copyState');
+        var diagText = document.getElementById('diagText');
+        var defaultHint = document.getElementById('defaultHint');
+
+        /** 字面量占位符没被替换（构建时没注入）时当空地址处理 */
+        var injectedRaw = DEFAULT_URL.trim();
+        // 用拼接写占位符：构建脚本只替换完整占位符，这里不会被误替换
+        var injected = injectedRaw === '__ASH_' + 'SERVER_URL__' ? '' : injectedRaw;
+
+        var native =
+          typeof window.Capacitor !== 'undefined' &&
+          typeof window.Capacitor.isNativePlatform === 'function' &&
+          window.Capacitor.isNativePlatform() === true;
+
+        defaultUrlEl.textContent = injected || '（出包时未配置地址）';
+        defaultUrl2El.textContent = injected || '（未配置）';
+        if (!injected) defaultHint.classList.add('warn');
+
+        /** 读本机记住的地址（上次填过的覆盖出包默认值） */
+        function readSaved() {
+          try {
+            var v = window.localStorage.getItem(STORAGE_KEY);
+            return v && v.trim() ? v.trim() : '';
+          } catch (e) {
+            return '';
+          }
+        }
+
+        /** 把用户输入收拾成可用地址：补协议、去结尾斜杠；非法返回空串 */
+        function normalize(raw) {
+          var v = String(raw || '').trim();
+          if (!v) return '';
+          if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(v)) v = 'http://' + v;
+          try {
+            var u = new URL(v);
+            if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+            return (u.origin + u.pathname.replace(/\/+$/, '')).replace(/\/+$/, '');
+          } catch (e) {
+            return '';
+          }
+        }
+
+        function save(raw) {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, raw);
+          } catch (e) {
+            /* 隐私模式/配额满：记不住不影响本次使用 */
+          }
+        }
+
+        var saved = readSaved();
+        if (saved) input.value = saved;
+
+        function currentUrl() {
+          return normalize(input.value) || normalize(injected);
+        }
+
+        input.addEventListener('input', function () {
+          var v = input.value.trim();
+          if (v) save(v);
+        });
+        input.addEventListener('change', function () {
+          var v = input.value.trim();
+          if (v) save(v);
+        });
+
+        /** 跳转失败时把原因放到复制结果那行，避免"点了没反应" */
+        function fallbackOpen(url) {
+          try {
+            window.location.assign(url);
+          } catch (e) {
+            copyState.textContent = '跳转失败：' + url + '（可把地址复制到手机浏览器打开）';
+            copyState.style.color = 'var(--danger)';
+          }
+        }
+
+        retryBtn.addEventListener('click', function () {
+          var url = currentUrl();
+          if (!url) {
+            copyState.textContent = '地址是空的：请填 http://<PC 的局域网 IP>:3100 再试';
+            copyState.style.color = 'var(--danger)';
+            return;
+          }
+          save(url);
+          // 整页导航（不是 fetch）：从本地 https://localhost 跳到 http 的 server.url 是被允许的
+          fallbackOpen(url);
+        });
+
+        browserBtn.addEventListener('click', function () {
+          var url = currentUrl();
+          if (!url) {
+            copyState.textContent = '地址是空的：请先填地址';
+            copyState.style.color = 'var(--danger)';
+            return;
+          }
+          save(url);
+          var opened = null;
+          try {
+            opened = window.open(url, '_blank');
+          } catch (e) {
+            opened = null;
+          }
+          if (!opened) {
+            // 部分 WebView 会拦 window.open：退回整页导航
+            copyState.textContent = '系统拦了新窗口，改为直接跳转…';
+            fallbackOpen(url);
+          }
+        });
+
+        function buildDiagnostics() {
+          var now = new Date();
+          var pad = function (n) {
+            return String(n).padStart(2, '0');
+          };
+          var ts =
+            now.getFullYear() +
+            '-' + pad(now.getMonth() + 1) +
+            '-' + pad(now.getDate()) +
+            ' ' + pad(now.getHours()) +
+            ':' + pad(now.getMinutes()) +
+            ':' + pad(now.getSeconds());
+          var lines = [
+            '====== 壳诊断页 ======',
+            '时间：' + ts,
+            '是否 Capacitor 原生壳：' + (native ? '是' : '否'),
+            '默认地址（出包时写入）：' + (injected || '未配置'),
+            '输入框当前地址：' + (input.value || '空'),
+            '规范后的目标地址：' + (currentUrl() || '空'),
+            '当前页面地址：' + (window.location.href || '未知'),
+            '本机记住的地址：' + (saved || '无'),
+            'navigator.onLine：' + (typeof navigator.onLine === 'boolean' ? String(navigator.onLine) : '未知'),
+            'UserAgent：' + navigator.userAgent,
+            '平台：' + (navigator.platform || '未知'),
+            '',
+            '（以上为纯文本，可长按全选复制后发给开发）',
+          ];
+          return lines.join('\n');
+        }
+
+        function refreshDiagnostics() {
+          diagText.textContent = buildDiagnostics();
+        }
+
+        refreshDiagnostics();
+        input.addEventListener('input', refreshDiagnostics);
+        window.addEventListener('online', refreshDiagnostics);
+        window.addEventListener('offline', refreshDiagnostics);
+
+        function copyWithTextarea(text) {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', 'readonly');
+            ta.style.position = 'fixed';
+            ta.style.top = '-1000px';
+            ta.style.left = '-1000px';
+            document.body.appendChild(ta);
+            ta.select();
+            ta.setSelectionRange(0, ta.value.length);
+            var ok = document.execCommand && document.execCommand('copy');
+            document.body.removeChild(ta);
+            return !!ok;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        copyBtn.addEventListener('click', function () {
+          var text = buildDiagnostics();
+          copyState.style.color = '';
+          copyState.textContent = '复制中…';
+          var done = function (ok) {
+            copyState.style.color = ok ? 'var(--ok)' : 'var(--danger)';
+            copyState.textContent = ok
+              ? '已复制，粘贴发给开发即可'
+              : '自动复制失败：请长按下面的诊断信息全选复制';
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(
+              function () {
+                done(true);
+              },
+              function () {
+                done(copyWithTextarea(text));
+              },
+            );
+          } else {
+            done(copyWithTextarea(text));
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

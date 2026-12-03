@@ -1,0 +1,99 @@
+# ---- 依赖 ----
+node_modules/
+.pnpm-store/
+
+# ---- 构建产物 ----
+.next/
+# 支持用 NEXT_DIST_DIR 指向独立目录（并行构建 / 绕开受限环境的删除拦截）
+.next-*/
+out/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# ---- 环境变量（密钥永不进 Git，见规格 10.3）----
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ---- 运行期数据 ----
+/uploads/
+/backups/
+*.log
+logs/
+services/recipe-parser/.venv/
+__pycache__/
+*.py[cod]
+
+# ---- 数据库 ----
+packages/db/generated/
+packages/db/prisma/migrations/dev.db*
+
+# ---- 编辑器 / 系统 ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- Android（Capacitor）----
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.gradle/
+
+# 设备桥协议取证（个人健康数据，绝不入库）
+services/device-bridge/captures/
+
+# Playwright 产物（turbo 遍历这些目录会随机崩：os error 3）
+test-results/
+
+# Playwright 产物（turbo 遍历这些目录会随机崩：os error 3）
+playwright-report/
+
+# Playwright 产物（turbo 遍历这些目录会随机崩：os error 3）
+blob-report/
+
+# ── 本地改版/排查产物（2026-11 运动模块改版）────────────────────────
+# 截图、原型、一次性探针脚本、dev 日志：都只是过程中的东西，不入库。
+# 注意 _tools/pixdiff2.mjs 与 _tools/shoot-pages.mjs 是**长期护栏**
+# （像素对照台 / e2e 四条约束截图），所以不能整目录忽略，只忽略前缀带下划线的探针。
+_shots/
+_redesign/
+_dev.log
+_dev.err.log
+_preview.log
+_preview.err.log
+_tools/_probe*.mjs
+_tools/_measure.mjs
+_tools/_cmp-*.mjs
+
+# 一次性排查脚本（长期守卫只有 pixdiff2.mjs / shoot-pages.mjs）
+_tools/_*.mjs
+_tools/_*.cjs
+
+# ============================================================
+# 开源发布前的额外排除（保密 / 本地产物 / 大体积）
+# ============================================================
+# 环境变量：除样例文件外一律不入库（含 .env.bak-* 等备份，里面有真实密钥）
+.env*
+!.env.example
+# 各类备份文件
+*.bak
+*.bak-*
+*.orig
+# 一次性临时脚本 / 探针 / 调试产物
+/tmp-*
+/_tmp*
+apps/web/.probe.py
+apps/web/_dbg.json
+console-final.png
+# 视觉回归 / 视觉审计截图（本地基线，体积巨大，不入开源仓库）
+apps/web/.visual-final/
+apps/web/.visual-audit/
+# 误写入的嵌套重复目录（脚本跑错 cwd 产生）
+apps/web/apps/
+# 菜谱扫描件：第三方书籍扫描图，含版权 / 私人素材，不进公开仓库
+apps/web/public/recipe-scans/
+

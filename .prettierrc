@@ -1,0 +1,21 @@
+# Prettier 配置 —— 全仓唯一口径（2026-10-31 新建）
+#
+# 为什么是 YAML 而不是 JSON：`.prettierrc` 里需要写理由注释（CLAUDE 约定：每条
+# 取舍都要有出处），而 JSON 不允许注释、Prettier 会直接报 "Invalid configuration"。
+# Prettier 对无扩展名的 .prettierrc 支持 YAML 解析，所以这里用 YAML 保留注释。
+#
+# 取值依据：本仓现有源码**本来就是这套风格**（单引号 / 结尾分号 / 多行尾逗号 /
+# 箭头函数单参数带括号）。所以下面不是在"改造风格"，而是把既成事实固化成门禁，
+# 避免以后每个 PR 各自漂移成两种写法。
+#
+# ⚠️ 本轮没有对全仓跑 `prettier --write`：那会产生几千行纯格式 diff，与 3 个
+# 并行写手的改动直接冲突。因此**暂时不要把 `prettier --check` 接进 CI**，
+# 否则必然是红的。见交付报告「没做/待决策」。
+singleQuote: true
+printWidth: 100
+semi: true
+trailingComma: all
+arrowParens: always
+tabWidth: 2
+useTabs: false
+endOfLine: lf

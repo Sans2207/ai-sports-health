@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="运动健康">
+  <!--
+    maskable 图标：Android 会按 40% 安全区裁切，
+    因此图形必须完全落在中心 60% 的圆内，四周留足背景色。
+  -->
+  <rect width="512" height="512" fill="#16233B"/>
+
+  <g transform="translate(256 256) scale(0.62) translate(-256 -256)">
+    <g stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" fill="none">
+      <line x1="176" y1="256" x2="336" y2="256"/>
+    </g>
+    <g fill="#FFFFFF">
+      <rect x="108" y="196" width="44" height="120" rx="16"/>
+      <rect x="152" y="216" width="34" height="80" rx="12"/>
+      <rect x="326" y="216" width="34" height="80" rx="12"/>
+      <rect x="360" y="196" width="44" height="120" rx="16"/>
+    </g>
+    <path
+      d="M256 376c-5 0-10-2-13-5l-44-43c-21-20-31-37-31-55 0-21 15-36 36-36 10 0 20 4 27 12l25 27 25-27c7-8 17-12 27-12 21 0 36 15 36 36 0 18-10 35-31 55l-44 43c-3 3-8 5-13 5z"
+      fill="#3B82F6"
+    />
+  </g>
+</svg>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 控制台 · 设计文档（后台数据 + 手机模拟器）</title>
+<style>
+  :root{
+    --ink:#1a2230; --ink2:#465063; --ink3:#6b7280; --line:#e3e7ee; --canvas:#f4f6f8; --card:#ffffff;
+    --accent:#2563eb; --key:#7c3aed; --kcal:#f97316; --intake:#0ea5e9; --danger:#dc2626;
+    --r:12px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ink:#e8edf5; --ink2:#a9b4c6; --ink3:#7d8a9e; --line:#26303f; --canvas:#0b1017; --card:#121a25; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  main{max-width:960px;margin:0 auto;padding:48px 24px 96px}
+  h1{font-size:30px;line-height:1.3;margin:0 0 6px}
+  h2{font-size:20px;margin:44px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+  h3{font-size:16px;margin:24px 0 8px}
+  p,li{color:var(--ink2)}
+  code{background:rgba(37,99,235,.08);color:var(--accent);padding:1px 5px;border-radius:5px;font-size:13px}
+  pre{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;overflow:auto;font-size:13px;color:var(--ink2)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;background:var(--card);border-radius:var(--r);overflow:hidden}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:rgba(37,99,235,.06);color:var(--ink);font-weight:600;font-size:13px}
+  tr:last-child td{border-bottom:0}
+  .lead{font-size:16px;color:var(--ink2)}
+  .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--ink2);background:var(--card)}
+  .chip.do{border-color:rgba(37,99,235,.35);color:var(--accent)}
+  .chip.no{border-color:rgba(220,38,38,.35);color:var(--danger)}
+  .note{border-left:3px solid var(--accent);background:rgba(37,99,235,.06);border-radius:0 8px 8px 0;padding:10px 14px;margin:14px 0;color:var(--ink2);font-size:14px}
+  figure{margin:16px 0}
+  figcaption{font-size:12px;color:var(--ink3);margin-top:6px}
+  .wire{font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;overflow:auto;color:var(--ink2)}
+  ul{padding-left:22px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:760px){ .grid2{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<main>
+
+<h1>PC 控制台 · 设计文档</h1>
+<p class="lead">一个给「自己用」的 PC 端页面：左边看全部后台数据，右边是一台按真机比例的手机，里面跑的就是项目本身。</p>
+<p>
+  <span class="chip">路径 <code>/console</code></span>
+  <span class="chip">只在 PC 上看</span>
+  <span class="chip">不改动项目任何页面</span>
+</p>
+
+<h2>1. 目标与边界</h2>
+<table>
+  <tr><th>要做</th><th>说明</th></tr>
+  <tr><td>后台数据总览</td><td>49 张表的行数 + 各业务域的最近记录，一屏能扫完</td></tr>
+  <tr><td>手机模拟器</td><td>真机比例（默认 390×844）的 iframe，直接加载项目页面，<b>与真机完全一致</b></td></tr>
+  <tr><td>设备仿真</td><td>常见机型尺寸预设、横竖屏旋转、缩放适配、路由快捷跳转、刷新、清缓存</td></tr>
+</table>
+<table>
+  <tr><th>不做（明确划掉）</th><th>原因</th></tr>
+  <tr><td>写操作（改/删数据）</td><td>控制台定位是"看"，写数据仍然只有 App 与 AI 确认流那一条路；避免多出一条能改库的后门</td></tr>
+  <tr><td>改项目页面去适配 iframe</td><td>要求"与项目完全一致"，所以 iframe 里就是原样页面，一行不改</td></tr>
+  <tr><td>真·触控手势仿真</td><td>iframe 内拿不到 DevTools 协议，无法注入真实 touch 事件；宽高 = 手机即为等价效果（页面全部布局由媒体查询驱动）。需要真实手势时用 Chrome DevTools 的设备模式</td></tr>
+  <tr><td>生产环境暴露</td><td>该页与其他页面一样受 <code>REQUIRE_LOGIN</code> 中间件保护；公网部署时为「需登录」</td></tr>
+</table>
+
+<h2>2. 页面结构</h2>
+<div class="wire">
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 运动健康 · PC 控制台                    [数据源 database] [AI 未配置]  [登录: 免登录] │
+├────────────┬──────────────────────────────────────────┬──────────────────────┤
+│ 数据域导航  │ 主区：当前数据域                          │ 手机模拟器            │
+│  (sticky)  │  ┌────────────────────────────────────┐  │ ┌──────────────────┐ │
+│            │  │ 概览卡片：49 张表 / 关键计数          │  │ │ ▔▔▔ 刘海 ▔▔▔      │ │
+│ ● 概览      │  └────────────────────────────────────┘  │ │                  │ │
+│   用户家庭   │  ┌────────────────────────────────────┐  │ │  项目页面原文      │ │
+│   运动      │  │ 最近记录表（时间 / 名称 / 数值 / 来源）│  │ │  (iframe 390×844)│ │
+│   饮食      │  └────────────────────────────────────┘  │ │                  │ │
+│   菜谱      │                                          │ │                  │ │
+│   食材库    │                                          │ └──────────────────┘ │
+│   身体      │                                          │ 机型[iPhone 14 Pro▾] │
+│   经期·健康  │                                          │ [旋转][缩放—100%+][⟳] │
+│   AI·审计   │                                          │ 路径 [/ ▾] 或输入框  │
+│   系统      │                                          │ [在新标签打开]        │
+├────────────┴──────────────────────────────────────────┴──────────────────────┤
+│ 底部：生成时间 · 只读提示                                                      │
+└──────────────────────────────────────────────────────────────────────────────┘
+</div>
+<figure><figcaption>三栏：左导航 200px / 主区自适应 / 手机栏 460px。窄于 1280px 时手机栏移到下方。</figcaption></figure>
+
+<h2>3. 后台数据清单</h2>
+<p>全部 49 张表都要有行数；其中 12 个业务域额外展示"最近记录"。计数走一条 <code>UNION ALL</code> 的原始 SQL（49 个 <code>count(*)</code> 一次往返），明细走 Prisma 查询。</p>
+
+<h3>3.1 全部表行数（计数）</h3>
+<table>
+  <tr><th>域</th><th>表（Prisma 模型 → 物理表）</th></tr>
+  <tr><td>用户与家庭</td><td><code>User</code> user、<code>Session</code> session、<code>Household</code> household、<code>Profile</code> profile</td></tr>
+  <tr><td>身体与日常</td><td><code>BodyMeasurement</code> body_measurement、<code>DailySummary</code> daily_summary、<code>HealthSample</code> health_sample</td></tr>
+  <tr><td>运动</td><td><code>Exercise</code> exercise、<code>ExerciseAlias</code> exercise_alias、<code>WorkoutSession</code> workout_session、<code>ExerciseEntry</code> exercise_entry、<code>WorkoutSet</code> workout_set、<code>TrainingPlan</code> training_plan、<code>PlanDay</code> plan_day、<code>PlanSlot</code> plan_slot、<code>PersonalRecord</code> personal_record、<code>EquipmentItem</code> equipment_item</td></tr>
+  <tr><td>食材库</td><td><code>Food</code> food、<code>FoodAlias</code> food_alias、<code>Unit</code> unit、<code>FoodUnitConversion</code> food_unit_conversion</td></tr>
+  <tr><td>菜谱</td><td><code>Recipe</code> recipe、<code>RecipeIngredient</code> recipe_ingredient、<code>RecipeStep</code> recipe_step、<code>RecipeNutrition</code> recipe_nutrition、<code>RecipeCategory</code> recipe_category、<code>RecipeTag</code> recipe_tag、<code>RecipeTool</code> recipe_tool</td></tr>
+  <tr><td>饮食</td><td><code>MealLog</code> meal_log、<code>MealPlan</code> meal_plan、<code>MealPlanEntry</code> meal_plan_entry、<code>ShoppingList</code> shopping_list、<code>ShoppingItem</code> shopping_item、<code>PantryItem</code> pantry_item、<code>WaterLog</code> water_log</td></tr>
+  <tr><td>经期</td><td><code>CycleLog</code> cycle_log、<code>CyclePrediction</code> cycle_prediction</td></tr>
+  <tr><td>协作</td><td><code>DishRequest</code> dish_request、<code>Interaction</code> interaction、<code>Goal</code> goal、<code>Streak</code> streak</td></tr>
+  <tr><td>AI</td><td><code>AiConversation</code> ai_conversation、<code>AiMessage</code> ai_message、<code>AiProviderConfig</code> ai_provider_config、<code>EmbeddingRecord</code> embedding_record</td></tr>
+  <tr><td>系统</td><td><code>Attachment</code> attachment、<code>Notification</code> notification、<code>AuditLog</code> audit_log、<code>ImportBatch</code> import_batch</td></tr>
+</table>
+
+<h3>3.2 各域"最近记录"明细</h3>
+<table>
+  <tr><th>域</th><th>展示字段</th><th>备注</th></tr>
+  <tr><td>用户与家庭</td><td>id / 姓名 / 邮箱 / householdId / 创建时间 / 软删标记</td><td>密码哈希与 key 密文一律不展示</td></tr>
+  <tr><td>运动</td><td>类型 / 开始时间 / 时长 / 距离 / 卡路里 / 来源</td><td>最近 15 条</td></tr>
+  <tr><td>饮食</td><td>日期 / 餐次 / 条目数 / 热量 / 来源（手动/拍照/AI）</td><td>最近 15 条</td></tr>
+  <tr><td>菜谱</td><td>名称 / 份数 / 食材数 / 步骤数 / 每份热量 / 来源 / 更新时间</td><td>最近 12 条</td></tr>
+  <tr><td>食材库</td><td>名称 / 分类 / 每 100g 热量 / 来源 / 可信度</td><td><b>高亮 <code>ai_estimated</code>（AI 补录）</b>，一眼看出哪些是估算的</td></tr>
+  <tr><td>身体</td><td>日期 / 体重 / 体脂</td><td>最近 12 条</td></tr>
+  <tr><td>经期 · 健康</td><td>仅计数 + 最近日期；health_sample 按 metric 分组计数</td><td><span class="chip no">隐私</span> 默认折叠，点开才展开</td></tr>
+  <tr><td>AI · 审计</td><td>audit_log：表 / 动作 / actor / 时间；ai_provider_config：用途 / 服务商 / 模型 / 是否启用（Key 只显示"已配置"）；import_batch：来源 / 行数 / 新增 / 耗时</td><td>审计日志是后台管理的主视图</td></tr>
+  <tr><td>系统</td><td>数据源、登录模式、Next 版本、数据库连通性、附件目录大小</td><td>来自环境变量与 <code>/api/health</code> 同源判定</td></tr>
+</table>
+
+<div class="note">
+  <b>为什么经期/健康样本默认折叠：</b>项目里这两类数据默认可见性是"私有"（<code>partnerVisibility.cycle = private</code>）。
+  控制台是单机自用，展示没问题，但按同一条约定默认收起，避免以后投屏/共享演示时意外把隐私露出去。
+</div>
+
+<h2>4. 手机模拟器</h2>
+
+<h3>4.1 为什么用 iframe（这是"完全一致"的关键）</h3>
+<ul>
+  <li><b>同源</b>：iframe 里就是同一套页面、同一个会话 Cookie、同一份数据，不做任何"精简版"</li>
+  <li>页面布局全部由媒体查询按视口宽度决定，所以 <b>iframe 宽 390px 得到的排版 = 真机 390px 的排版</b></li>
+  <li>项目一行不改；将来页面改了什么，模拟器自动跟着变</li>
+</ul>
+
+<h3>4.2 控制项</h3>
+<table>
+  <tr><th>控制</th><th>内容</th></tr>
+  <tr><td>机型预设</td><td>iPhone 14 Pro 390×844、iPhone SE 375×667、Pixel 7 412×915、iPhone 15 Pro Max 430×932、iPad mini 744×1133（自定义宽高也可）</td></tr>
+  <tr><td>旋转</td><td>宽高互换（横屏测试）</td></tr>
+  <tr><td>缩放</td><td>50%–150%，默认按可用高度自动适配（保证整机可见）</td></tr>
+  <tr><td>路由快捷</td><td><code>/</code>、<code>/recipes</code>、<code>/recipes/new</code>、<code>/nutrition</code>、<code>/workouts</code>、<code>/foods</code>、<code>/body</code>、<code>/ai</code>、<code>/me</code>、<code>/settings</code> …（取自规格 §11.9 路由表）</td></tr>
+  <tr><td>地址栏</td><td>可手输路径；iframe 内跳转后地址栏自动跟随（同源可读 <code>location.pathname</code>）</td></tr>
+  <tr><td>刷新 / 新标签打开</td><td>刷新 = 换 key 重挂 iframe；新标签 = 打开完整页面（方便用 DevTools 设备模式）</td></tr>
+  <tr><td>清缓存并重载</td><td>注销该源的 Service Worker + 清 Cache Storage，再重载 —— 就是这次排查「页面卡骨架屏」时踩到的那个坑，做成按钮省事</td></tr>
+  <tr><td>刘海与边框</td><td>纯装饰：圆角外框 + 顶部刘海 + 状态栏占位，仅示意，不参与页面渲染</td></tr>
+</table>
+
+<h3>4.3 已知限制（文档里写清楚，免得误判成 bug）</h3>
+<ul>
+  <li>鼠标点击 = 单指点击；<b>捏合/长按/滑动惯性不在仿真范围内</b></li>
+  <li>Safe Area（<code>viewport-fit=cover</code>）在 iframe 里按 0 处理，与真机刘海区留白略有差异</li>
+  <li>唤醒屏幕常亮（<code>wakeLock</code>）、相机、推送等系统能力在 iframe 里不可用</li>
+  <li>3D 增强层按父页面的设备能力探测；若想单独验真机档位，用"在新标签打开 + DevTools 设备模式"</li>
+</ul>
+
+<h2>5. 实施清单</h2>
+<table>
+  <tr><th>文件</th><th>内容</th></tr>
+  <tr><td><code>apps/web/src/lib/console/summary.ts</code></td><td>服务端聚合：49 表计数 + 各域明细 + 环境信息。只读，不写任何表</td></tr>
+  <tr><td><code>apps/web/src/app/(console)/layout.tsx</code></td><td>PC 外壳：全宽、顶部状态条，<b>不套手机端底部 Tab</b></td></tr>
+  <tr><td><code>apps/web/src/app/(console)/console/page.tsx</code></td><td>三栏页面：左导航 / 主区数据 / 右手机模拟器</td></tr>
+  <tr><td><code>apps/web/src/features/console/phone-simulator.tsx</code></td><td>客户端组件：机型/旋转/缩放/路由/清缓存（iframe 同源）</td></tr>
+  <tr><td><code>apps/web/next.config.ts</code></td><td>已加 <code>devIndicators: false</code>（关掉 Next 开发浮标）</td></tr>
+</table>
+
+<h2>6. 验收标准</h2>
+<table>
+  <tr><th>#</th><th>判据</th><th>怎么验</th></tr>
+  <tr><td>1</td><td><code>/console</code> 在 1440 宽下三栏齐全，无横向滚动</td><td>Playwright 1440×900 截图 + <code>scrollWidth ≤ clientWidth</code></td></tr>
+  <tr><td>2</td><td>49 张表的行数全部展示，且数字与库一致</td><td>与控制台里的原始 count 对拍（抽 3 张表）</td></tr>
+  <tr><td>3</td><td>手机栏 iframe 的 <b>内容尺寸恰为 390×844</b></td><td>读 iframe 的 <code>contentWindow.innerWidth/Height</code> 断言</td></tr>
+  <tr><td>4</td><td>iframe 内渲染的是项目页面本身（含 AppHeader 与底部 Tab）</td><td>在 iframe 文档里断言语义节点存在</td></tr>
+  <tr><td>5</td><td>切机型 / 旋转 / 路由跳转 / 清缓存后 iframe 仍正常渲染</td><td>逐项操作后断言无 console error</td></tr>
+  <tr><td>6</td><td>控制台自身 0 console error、无横向溢出</td><td>Playwright 双视口</td></tr>
+  <tr><td>7</td><td>构建通过、首屏体积不因此变大</td><td><code>next build</code> + <code>check:bundle</code>（控制在 262KB 内）</td></tr>
+</table>
+
+<h2>7. 后续可选（本次不做）</h2>
+<ul>
+  <li>把「手机模拟器」抽成独立小组件，挂到其它页面（比如菜谱详情页右侧）</li>
+  <li>在模拟器里叠加"安全区/触控热区"辅助线，便于核对 §18.6 的 44×44 触控判据</li>
+  <li>多开：并排两台手机做双人协作/双窗口同步测试（M7-5 那条人工验收项）</li>
+</ul>
+
+<p style="margin-top:40px;color:var(--ink3);font-size:13px">生成时间：见页面底部 · 本文件是设计说明，不是运行时页面</p>
+
+</main>
+</body>
+</html>

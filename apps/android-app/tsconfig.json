@@ -1,0 +1,41 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      /*
+       * 下面六条与 `vite.config.ts` 的 resolve.alias **一一对应，必须同步维护**。
+       * 漏一条的症状是"tsc 过但 build 挂"或反过来，很难查。
+       *
+       * ⚠️ 更具体的路径必须排在 `@/*` **前面**：TS 的 paths 也是按顺序取第一个命中，
+       * 而 `@/*` 会把 `@/lib/motion/morph` 抢走并解析到 web 的原实现。
+       */
+      "@/lib/motion/morph": ["./src/shims/motion-morph.tsx"],
+      "@/*": ["../web/src/*"],
+      "next/link": ["./src/shims/next-link.tsx"],
+      "next/navigation": ["./src/lib/next-navigation.ts"],
+      "next/dynamic": ["./src/shims/next-dynamic.tsx"],
+      /*
+       * `@ash/ai` 走客户端可见面：只含类型 + 服务商预设常量。
+       * 不映射的话，类型检查会顺着 `export *` 爬进服务端的 `crypto.ts`
+       * （node:crypto / Buffer），在本 App 的 DOM 环境里必然报错。
+       */
+      "@ash/ai": ["./src/lib/ash-ai-client.ts"]
+    }
+  },
+  "include": ["src"]
+}

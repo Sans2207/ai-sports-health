@@ -1,0 +1,42 @@
+{
+  "name": "@ash/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prisma schema + 迁移 + 种子数据 + MiFitness 导入器",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "generate": "node scripts/prisma.mjs generate",
+    "migrate": "node scripts/prisma.mjs migrate dev",
+    "migrate:deploy": "node scripts/prisma.mjs migrate deploy",
+    "migrate:status": "node scripts/prisma.mjs migrate status",
+    "studio": "node scripts/prisma.mjs studio",
+    "validate": "node scripts/prisma.mjs validate",
+    "format": "node scripts/prisma.mjs format",
+    "push": "node scripts/prisma.mjs db push",
+    "sql": "node scripts/apply-sql.ts",
+    "partition": "node scripts/ensure-partitions.ts",
+    "seed": "node --env-file=../../.env src/seed.ts",
+    "import:mifitness": "node --env-file=../../.env scripts/import-mifitness.ts",
+    "import:gadgetbridge": "node --env-file=../../.env scripts/import-gadgetbridge.ts",
+    "import:gadgetbridge-huami": "node --env-file=../../.env scripts/import-gadgetbridge-huami.ts",
+    "import:foods": "node --env-file=../../.env scripts/import-china-food-table.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"db: 无 lint 规则\" && exit 0",
+    "test": "node test/gadgetbridge-huami.test.ts",
+    "seed:full": "node --env-file=../../.env src/seed-full.ts",
+    "seed:verify": "node --env-file=../../.env src/seed-verify.ts"
+  },
+  "dependencies": {
+    "@ash/core": "workspace:*",
+    "@prisma/client": "^6.5.0",
+    "pg": "^8.13.1",
+    "pg-copy-streams": "^6.0.6"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10",
+    "prisma": "^6.5.0",
+    "typescript": "^5.7.3"
+  }
+}

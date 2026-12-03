@@ -1,0 +1,329 @@
+/* ============================================================================
+ * material.css —— 材质层（E07–E15）  owner: M
+ * ----------------------------------------------------------------------------
+ * 契约见 docs/css-ownership.md。摘要：
+ *   · 只写原生 CSS + var()；契约 §3.3/§4 明令的三个 at-rule 一律不许出现（见下）
+ *   · 只用已有令牌：--sh-1..4 / --c-hairline / --c-line-soft / --r-*
+ *   · 本层负责"表面"：发丝边、顶光、颗粒、层级工具类
+ *   · 玻璃（.lg*）在 globals.css，本文件**不得**重定义或覆盖
+ *   · 不新增/覆盖根级令牌；局部变量一律 --fx- 前缀，且限定在某个类内
+ * ⚠️ 本文件的注释里也**刻意不写**那几个 at-rule 的字面量 —— 契约 §4 的 CI 是
+ *    全仓 grep，注释命中同样会被判违规。
+ *
+ * 本层导出的工具类（全部可选、全部单类特异度）：
+ *   E07  .fx-hairline            发丝边（亮色暗线 / 暗色亮线）
+ *        .fx-hairline--light     深色面专用发丝边（白线，两主题一致）
+ *        .fx-sep                 行分隔线（配 `divide-y`，替掉硬的 --c-line-soft）
+ *   E08  .fx-elev-1/2/3         层级，只映射 --sh-1/2/3，不自造配方
+ *   E09  .fx-toplight           顶光渐变（白 3% → 42% 处消失）
+ *   E13  .fx-grain              预烘噪点 tile + background-blend-mode
+ *        .fx-surface            顶光 + 颗粒的合成层（单一 background-image 列表）
+ *        .fx-p2 / .fx-p3        颗粒相位（每个玻璃面一个相位，防平铺感）
+ *   M2   .fx-m2                 Hero 卡：内发光 + 边缘色散 + --sh-2
+ *        .fx-float              Sheet / Dialog / Toast：同材质，层级走 --sh-float
+ *
+ * ── 三条实现决定（都不是随手写的）──────────────────────────────────────────
+ * ① **颗粒不用 `mix-blend-mode`，用 `background-blend-mode`**（方案 §2.5 的修正）：
+ *    `mix-blend-mode` 会新建合成组，落在玻璃上会把 Safari 的 `backdrop-filter`
+ *    一起破掉（方案 §2.2 的 backdrop root 连锁）。而 `background-blend-mode`
+ *    只在元素自己的背景层里混合，不建组、不碰 backdrop root，且零额外图层。
+ *    代价：颗粒的 α 必须**预烘进 tile**（SVG 里 `opacity='.03'`），
+ *    因为 background 层没法单独调不透明度 —— 所以亮/暗两套 tile，暗色减半。
+ * ② **发丝边亮色是暗线，不是白线**（方案 §2.4 的更正）：白 α.5 压在 #fff 卡上
+ *    物理上等于零。亮色的线色由 `--c-hairline`（α.07）降到 α.055 得到 ——
+ *    用 `color-mix` 换算而不是另写一个 rgba，色相仍然统一在令牌的
+ *    rgba(16,24,40) 上（方案 §2.4「阴影色相统一，不要手写」）。
+ * ③ **层级只映射 --sh-*，不改写**（方案 §2.3）：暗色主题不必另做一套，
+ *    `[data-theme='dark']` 里已经把 --sh-1..4 换成"亮 ring + 深投影"。
+ *    同屏阴影档 ≤ 2 档 —— 这条靠用法约束，不靠 CSS 能强制。
+ *
+ * ── 层叠注意（读 Card 之前先读这段）────────────────────────────────────────
+ * 本文件在 layout.tsx 里排在 globals.css **之后**，所以同特异度时本文件赢。
+ * 因此：
+ *   · `.fx-elev-*`(0,1,0) 会盖过 Tailwind 的 `shadow-1`(0,1,0，在 globals 里更早)；
+ *   · 但盖不过 `.glass-edge.glass-edge`(0,2,0) 与 `.glass-scope .ash-card`(0,3,0)；
+ *   · 在 `.glass-scope` 内卡片本来就是 M3（玻璃），材质档位按设计**不生效** ——
+ *     这是正确的层叠优先级，不是 bug（M3 > M2 > M1）。别为了"让它生效"提特异度，
+ *     那会把 Lead 的玻璃整个顶掉。
+ * ========================================================================== */
+
+/* ============================================================================
+ * E07 · 发丝边（Hairline）
+ * ----------------------------------------------------------------------------
+ * 亮色：暗线 α.055（白线在白卡上不可见）；暗色：白线 α.08（暗色靠提亮边缘）。
+ * 用途：**没有层级**的表面 —— 输入框、列表行、平贴的 chip。
+ * ⚠️ 已经有 `--sh-1..3` 的元素**不要再叠**它：--sh-* 自带 1px ring，
+ *    叠上去就是双描边（方案 §2.3 E1 那条注）。
+ * ========================================================================== */
+
+.fx-hairline {
+  /* 局部变量（前缀 --fx-，限定在本类内，符合契约 §3.3） */
+  --fx-hairline-c: color-mix(in srgb, var(--c-hairline) 78%, transparent);
+  box-shadow: inset 0 0 0 1px var(--fx-hairline-c);
+}
+
+/* 暗色主题：--c-hairline 已经是白 α.08，直接用原值（不再淡一档） */
+[data-theme='dark'] .fx-hairline,
+.dark .fx-hairline {
+  --fx-hairline-c: var(--c-hairline);
+}
+
+/* 深色面（炭黑卡、深色舞台）上的发丝边：亮色的 `--c-hairline` 是暗线，
+   压在 #0d0f12 上等于看不见 —— 这类面必须反过来用白线（方案 §2.4 末段）。
+   两主题同值：深色面不随主题变，它自己就是暗的。 */
+.fx-hairline--light {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* 行分隔线（E07 的行式版本）：用在 `<ul>/<div>` 容器上，给"相邻兄弟"上边线。
+   为什么不用现成的 `divide-line-soft`：`--c-line-soft`(#e8e8e6) 是**硬线**，
+   而列表内部分隔按方案 §2.4 应该是 1px 的发丝线（比硬线淡一档，才不"割裂"）。
+   用法：容器保留 `divide-y`（负责 border-top-width），把颜色交给本类。
+   ⚠️ 交互控件的**唯一边界**不许用它（WCAG 1.4.11 要 3:1，α.055 不达标）。 */
+.fx-sep > * + * {
+  border-color: color-mix(in srgb, var(--c-hairline) 78%, transparent);
+}
+
+[data-theme='dark'] .fx-sep > * + *,
+.dark .fx-sep > * + * {
+  border-color: var(--c-hairline);
+}
+
+/* ============================================================================
+ * E08 · 层级（Elevation）
+ * ----------------------------------------------------------------------------
+ * 语义 → 令牌，一一对应，**不自造阴影配方**（方案 §2.3）：
+ *   E1 普通卡      → --sh-1（自带 1px ring，所以不用再叠 hairline）
+ *   E2 Hero 卡/悬浮主按钮 → --sh-2
+ *   E3 Sheet/Dialog → --sh-3（全屏浮层用 --sh-float，见方案）
+ * 暗色主题不需要第二套：令牌在 [data-theme='dark'] 里已覆盖。
+ * ⚠️ 同屏 ≤ 2 档。CSS 管不了这条，只能靠 review。
+ * ========================================================================== */
+
+.fx-elev-0 {
+  box-shadow: none;
+}
+
+.fx-elev-1 {
+  box-shadow: var(--sh-1);
+}
+
+.fx-elev-2 {
+  box-shadow: var(--sh-2);
+}
+
+.fx-elev-3 {
+  box-shadow: var(--sh-3);
+}
+
+/* ============================================================================
+ * E09 · 顶光（Top light）
+ * ----------------------------------------------------------------------------
+ * 方案 §2.5 的确切配方：`linear-gradient(180deg, #fff .03, transparent 42%)`。
+ * 用 background 而非 box-shadow：它不该参与层级计算，也不该被 --sh-* 覆盖。
+ * ⚠️ 要求元素自己有不透明底色（bg-card 等）；叠在透明底色上会读作"一片灰雾"。
+ * ========================================================================== */
+
+.fx-toplight {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 42%);
+}
+
+/* ============================================================================
+ * E13 · 颗粒（Grain）—— 预烘 tile + background-blend-mode
+ * ----------------------------------------------------------------------------
+ * 方案 §2.5：3% α、overlay 混合、每个玻璃面独立相位。目的：消除"塑料感"。
+ *
+ * 实现要点（见文件头 ①）：
+ *   · tile 是**内联 SVG feTurbulence**，α 直接烤进 `opacity='.03'`；
+ *   · 混合用 `background-blend-mode: overlay`（与元素自己的 background-color 混），
+ *     **不用 `mix-blend-mode`** —— 后者会破 Safari 的 backdrop-filter；
+ *   · 亮/暗两套 tile，暗色 α 减半（.015）；
+ *   · 一张 160px 的 tile 被平铺，零运行时成本、零额外图层。
+ * ⚠️ 页面已经有一层全局 `.grain`（AmbientBackdrop，globals.css）。本类只给
+ *    **深色/舞台面**用；给每张白卡都加 = 每张卡多一层 160px 贴图，且与全局颗粒重复。
+ * ========================================================================== */
+
+.fx-grain,
+.fx-surface {
+  --fx-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.03'/%3E%3C/svg%3E");
+  --fx-grain-pos: 0 0;
+}
+
+/* 暗色：α 减半 —— overlay 在中灰附近几乎是中性，暗底上 3% 会浮出"脏颗粒" */
+[data-theme='dark'] .fx-grain,
+.dark .fx-grain,
+[data-theme='dark'] .fx-surface,
+.dark .fx-surface {
+  --fx-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.015'/%3E%3C/svg%3E");
+}
+
+/* 纯颗粒层：只加噪点，不加光 */
+.fx-grain {
+  background-image: var(--fx-grain-tile);
+  background-position: var(--fx-grain-pos);
+  background-blend-mode: overlay;
+}
+
+/* 顶光 + 颗粒的合成层：**必须合成成一个类**。
+   `background-image` 是整条替换、不是叠加 —— 两个类各写一次的话，
+   后写的会把先写的整条盖掉（这正是"卡片汤"在 CSS 层的成因）。
+   layer 顺序：颗粒在上（最贴表面）、顶光在下（它是面本身的明度）。 */
+.fx-surface {
+  background-image: var(--fx-grain-tile), linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 42%);
+  background-position:
+    var(--fx-grain-pos),
+    0 0;
+  background-blend-mode:
+    overlay,
+    normal;
+}
+
+/* 相位：同一张 tile 在不同面上错开位置，"每个面一个相位"（方案 §2.5）。
+   ⚠️ 相位值故意取**不是 160 的约数**的数，否则平铺网格会重新对齐、等于没错开。 */
+.fx-p2 {
+  --fx-grain-pos: 43px 67px;
+}
+
+.fx-p3 {
+  --fx-grain-pos: 91px 29px;
+}
+
+/* ============================================================================
+ * M2 · Hero 卡（内发光 + 边缘色散 + --sh-2）
+ * ----------------------------------------------------------------------------
+ * 方案 §2.2：M2 = M1 + 内发光（白 α.06）+ 边缘色散 + e2。
+ * box-shadow 是整条替换，所以内发光/色散/投影**必须在一条规则里写全**，
+ * 不能拆成三个类（拆了就只剩最后一条 —— 这是 box-shadow 的物理约束）。
+ *
+ * 色散：方案 §2.4 给的是 rgba(255,120,120,.03) 上缘 / rgba(120,160,255,.03) 下缘。
+ * 这里不硬写那两个 rgba（令牌纪律：不新增颜色），改成从语义色算：
+ *   上缘红 = --c-danger（红）4%，下缘蓝 = --c-burn（蓝）4%。
+ * 观感一致（都是 3~4% 的错位色），换主题/换品牌色时自动跟随。
+ *
+ * 内发光用 **`--sh-inner-light` 令牌**，不手写 α —— 铁律 1「阴影只用 --sh-*」。
+ * 该令牌亮色 α.14 / 暗色 α.07，比方案写的 α.06 略强（令牌是既有基线，不许改值）。
+ * ========================================================================== */
+
+/* 材质内层（内发光 + 边缘色散 + 发丝边）：M2 与浮层档共用一份。
+   ⚠️ 折进变量是有原因的：box-shadow 是**整条替换**，不能靠叠两个类来"相加"。
+   把内层折成 `--fx-material` 之后，两个档位只需要各自拼上自己的层级令牌：
+       .fx-m2    → var(--fx-material), var(--sh-2)
+       .fx-float → var(--fx-material), var(--sh-float)
+   而且无障碍分支只要重定义 `--fx-material` 就能整体换内层，不必重抄 box-shadow。 */
+.fx-m2,
+.fx-float {
+  --fx-material:
+    /* 内发光：光从上方进入，最先亮的是顶边 1px */
+    var(--sh-inner-light),
+    /* 边缘色散：上缘偏暖、下缘偏冷，各 1px 错位（几乎不可见，但"有玻璃感"） */
+    inset 0 1px 0 color-mix(in srgb, var(--c-danger) 4%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--c-burn) 4%, transparent),
+    /* 发丝边：不带 --sh-* 的面必须有边界，否则在浅底上会糊开 */
+    inset 0 0 0 1px color-mix(in srgb, var(--c-hairline) 78%, transparent);
+}
+
+/* M2 · Hero 卡：层级 E2（方案 §2.3） */
+.fx-m2 {
+  box-shadow:
+    var(--fx-material),
+    var(--sh-2);
+}
+
+/* 浮层档：Sheet / Dialog / Toast —— 材质同 M2，层级走 E3/E4（`--sh-float`）。
+   ⚠️ 为什么不是 `.fx-m2`：方案 §2.3 说得很清楚，--sh-2 是"Hero 卡"的层，
+   浮层要的是 `--sh-float`（负扩散更远 → 真的"浮"在内容之上）。底部 Sheet 和
+   居中 Dialog 都用这一档，Toast 再叠 `--sh-inner-light`（已经在内层里了）。 */
+.fx-float {
+  box-shadow:
+    var(--fx-material),
+    var(--sh-float);
+}
+
+/* 暗色：色散与发丝边跟着提亮（--c-hairline 暗色就是白 α.08） */
+[data-theme='dark'] .fx-m2,
+.dark .fx-m2,
+[data-theme='dark'] .fx-float,
+.dark .fx-float {
+  --fx-material:
+    var(--sh-inner-light),
+    inset 0 1px 0 color-mix(in srgb, var(--c-danger) 5%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--c-burn) 5%, transparent),
+    inset 0 0 0 1px var(--c-hairline);
+}
+
+/* ============================================================================
+ * 高对比模式（prefers-contrast: more）
+ * ----------------------------------------------------------------------------
+ * 方案 §9.11：hairline 提到 α .3。阴影不失效，但边界必须**真的能看见**，
+ * 所以层级类也一并把 ring 提亮 —— 靠 box-shadow 的 1px ring 就够，不改布局。
+ * ========================================================================== */
+
+@media (prefers-contrast: more) {
+  .fx-hairline {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-ink) 30%, transparent);
+  }
+
+  .fx-hairline--light {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  }
+
+  /* 层级：投影可以留（它是真实的遮挡关系），但 ring 必须提亮到 α.3 */
+  .fx-elev-1,
+  .fx-elev-2,
+  .fx-elev-3 {
+    outline: 1px solid color-mix(in srgb, var(--c-ink) 30%, transparent);
+    outline-offset: -1px;
+  }
+
+  /* M2 / 浮层的内层换成 α.3 的硬边界（box-shadow 本身不失效，但 .055 的线看不见） */
+  .fx-m2,
+  .fx-float {
+    --fx-material:
+      var(--sh-inner-light),
+      inset 0 0 0 1px color-mix(in srgb, var(--c-ink) 30%, transparent);
+  }
+
+  /* 行分隔线同样提亮 */
+  .fx-sep > * + * {
+    border-color: color-mix(in srgb, var(--c-ink) 30%, transparent);
+  }
+
+  /* 微纹理在高对比模式下是**噪声**：它会降低有效对比度，一律关掉 */
+  .fx-toplight,
+  .fx-grain,
+  .fx-surface {
+    background-image: none;
+  }
+}
+
+/* ============================================================================
+ * 强制配色模式（forced-colors: active，Windows 高对比）
+ * ----------------------------------------------------------------------------
+ * 方案 §9.5：box-shadow 在 HCM 下整体失效 → 边界、层级全部不可见。
+ * 唯一正确的替身是**真边框 + 系统色 CanvasText**。
+ * ========================================================================== */
+
+@media (forced-colors: active) {
+  .fx-hairline,
+  .fx-hairline--light,
+  .fx-elev-0,
+  .fx-elev-1,
+  .fx-elev-2,
+  .fx-elev-3,
+  .fx-m2,
+  .fx-float {
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  /* 分隔线在 HCM 下必须是系统线，不能是 α 线 */
+  .fx-sep > * + * {
+    border-color: CanvasText;
+  }
+
+  .fx-toplight,
+  .fx-grain,
+  .fx-surface {
+    background-image: none;
+  }
+}

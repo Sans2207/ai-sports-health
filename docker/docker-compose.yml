@@ -1,0 +1,112 @@
+# ============================================================================
+# 运动健康 · 生产部署（规格 §10.1 / §10.2）
+#
+# 目标环境：阿里云 ECS 2vCPU / 2GiB / 40GiB ESSD / 3Mbps / 中国大陆 + Swap
+#
+# ⚠️ 绝不在服务器上构建（next build 在 2C2G 极易 OOM，规格 §10.1 调整 #5）
+#    正确流程：本地/CI 构建镜像 → 推送 registry → 服务器 docker compose pull && up -d
+#
+# 启动：docker compose -f docker/docker-compose.yml up -d
+# 菜谱抓取 sidecar 按需启用：加 --profile scraper
+# ============================================================================
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      # 本地磁盘托管上传文件（不用 MinIO，规格 §10.1 调整 #2）
+      - ../uploads:/srv/uploads:ro
+    depends_on:
+      - app
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  app:
+    image: ${APP_IMAGE:-ghcr.io/your-org/ai-sports-health:latest}
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      # 站内调用 sidecar 走内网服务名
+      RECIPE_PARSER_URL: http://recipe-parser:8000
+    volumes:
+      - ../uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # 内存上限是硬约束：超了会被 OOM Killer 干掉，宁可重启也别拖垮整机
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ash}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?必须设置 POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-ai_sports_health}
+      # 针对 2C2G 的调优（规格 §10.1 调整 #1）
+      POSTGRES_INITDB_ARGS: '--locale=C --encoding=UTF8'
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=20
+      - -c
+      - wal_compression=on
+      - -c
+      - log_min_duration_statement=500
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-ash} -d ${POSTGRES_DB:-ai_sports_health}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # ---- Python sidecar：菜谱抓取 + 食材 NLP 解析（规格 §4.5，按需启停）----
+  recipe-parser:
+    image: ${SCRAPER_IMAGE:-ghcr.io/your-org/ash-recipe-parser:latest}
+    profiles: ['scraper']
+    restart: unless-stopped
+    environment:
+      RECIPE_PARSER_TOKEN: ${RECIPE_PARSER_TOKEN:-}
+      TZ: Asia/Shanghai
+    deploy:
+      resources:
+        limits:
+          memory: 200M
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:

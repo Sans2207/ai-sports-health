@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="运动健康">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16233B"/>
+      <stop offset="1" stop-color="#2A4C7D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- 哑铃：呼应「运动」 -->
+  <g stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" fill="none">
+    <line x1="176" y1="256" x2="336" y2="256"/>
+  </g>
+  <g fill="#FFFFFF">
+    <rect x="108" y="196" width="44" height="120" rx="16"/>
+    <rect x="152" y="216" width="34" height="80" rx="12"/>
+    <rect x="326" y="216" width="34" height="80" rx="12"/>
+    <rect x="360" y="196" width="44" height="120" rx="16"/>
+  </g>
+
+  <!-- 心形脉冲：呼应「健康」，用强调色 -->
+  <path
+    d="M256 396c-6 0-11-2-15-6l-52-50c-24-23-36-43-36-64 0-24 18-42 42-42 12 0 23 5 31 14l30 32 30-32c8-9 19-14 31-14 24 0 42 18 42 42 0 21-12 41-36 64l-52 50c-4 4-9 6-15 6z"
+    fill="#3B82F6"
+  />
+</svg>

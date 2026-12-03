@@ -1,0 +1,186 @@
+/*
+ * 复用 web 的设计令牌 / 全局样式（tailwind 指令、CSS 变量、动效、安全区）
+ *
+ * ⚠️ 下面这 6 行的顺序必须与 `apps/web/src/app/layout.tsx` **完全一致**。
+ * 漏一个的症状很隐蔽：不是报错，而是"某个组件样式怪怪的"。实测踩过：
+ *   · 漏 `dataviz.css` → 图表的「目标带」渲染成一块纯黑矩形（fill 落到默认黑）、
+ *     分段控件的标签层叠规则失效 → "7 天7 天30 天30 天" 这种文字重复；
+ *   · 漏 `material.css` → 材质表面没有底色与描边；
+ *   · 漏 `controls.css` → 按钮/输入框的按下态与焦点环消失。
+ * 这些文件都是原生 CSS + var()，没有 @apply/@tailwind，可以直接 @import。
+ */
+@import "../../web/src/app/globals.css";
+@import "../../web/src/styles/material.css";
+@import "../../web/src/styles/controls.css";
+@import "../../web/src/styles/dataviz.css";
+@import "../../web/src/styles/motion.css";
+@import "../../web/src/styles/toast.css";
+/*
+ * 手势层（2026-11-03）：与产品 `layout.tsx` 的导入顺序**保持一致**（最后一个）。
+ * 长按抬起 / 滑动行 / 下拉刷新 / 拖拽排序 / 横滑提示的样式全在这一个文件里，
+ * 两端读同一份 —— 手机上不需要为手势再写一套 CSS。
+ */
+@import "../../web/src/styles/gestures.css";
+/*
+ * 运动模块 2026-11 改版的表面层（wk-* 前缀）。
+ * 与 `apps/web/src/app/layout.tsx` 同样排在最后 —— 两端读同一份，
+ * 手机上不需要为「深色主卡 / 零描边卡片 / 填充式组行」再写一套样式。
+ */
+@import "../../web/src/styles/workouts.css";
+
+/* 本地 App 容器层：只做最小必要的补充，不复制 web 的页面样式 */
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  /* 壳内安全区：底部 Tab / 报告按钮不被系统手势条压住 */
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior-y: contain;
+}
+
+/*
+ * 顶栏 / 底栏的「毛玻璃」层。
+ *
+ * ## 为什么不能直接写 `bg-canvas/95 backdrop-blur`
+ *
+ * `--c-canvas` 是**纯 `var()` 颜色**（`var(--c-canvas)`），Tailwind 对这种颜色
+ * 生成不出 `/95` 的透明度变体 —— 那个类在产物里**根本不存在**（实测 dist CSS 里
+ * `.bg-canvas\/95` 出现 0 次）。后果是顶栏底栏背景**全透明**：
+ *   · 页面一滚动，内容就从标题底下穿过去，看着像"顶栏坏了"；
+ *   · 只剩一层 `backdrop-blur` 在模糊那块透明区域 → 表现成两团灰糊块。
+ *
+ * 所以这里用 `color-mix` 自己做半透明玻璃（Chrome 111+ / Android 16 的 WebView 支持）。
+ * 与 web 的观感一致：88% 底色 + 8px 模糊 + 一点饱和度提升，滚动时内容从
+ * 毛玻璃下透出来，但标题始终清晰。
+ */
+.bar-glass {
+  background-color: color-mix(in srgb, var(--c-canvas) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(115%);
+  backdrop-filter: blur(8px) saturate(115%);
+}
+
+/* 窄屏下长路径/长错误不撑破卡片 */
+.app-break {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/*
+ * 横向滚动的二级导航不显示滚动条。
+ *
+ * 手机上滚动条会一直挂在导航条下面（Windows/Android 的 WebView 是常显的），
+ * 视觉上像一条脏线。这里只隐藏滚动条本身，滚动能力不受影响。
+ */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * 页面进场动画（`.route-enter`）。
+ *
+ * ⚠️ 这里**不再**把它关掉。曾经写过 `.route-enter { animation: none; }`，
+ * 理由是"本地 App 不需要 web 的路由进场动画"—— 这是错的：这个淡入上移是
+ * 产品的视觉语言之一，App 里同样要有。它由 `globals.css` 的 `@keyframes route-enter`
+ * 提供，App 只需要在换页时给内容加这个类并换 `key`（见 `App.tsx`）。
+ * 降级由 `globals.css` 的 `prefers-reduced-motion` 全局闸门负责，不必在这里再判。
+ */
+
+/* ------------------------------------------------------------------ */
+/* 共享元素形变（View Transitions）                                     */
+/* ------------------------------------------------------------------ */
+
+/*
+ * 这套规则是产品 `motion.css` 里那套的本地版，只改了一处时长（更快）。
+ *
+ * · `::view-transition-group(.morph)` —— 只给 `<Morph>` 标的元素定时长，
+ *   它们从列表里的位置/尺寸插值到详情页的位置/尺寸（就是"飞过去"）。
+ * · `root` 的旧/新快照给一个很短的交叠，避免和 `.route-enter` 的淡入叠成"糊一下"。
+ *   时长压到 120ms 是因为页面本身的进场动画由 `.route-enter` 负责，
+ *   这里只求换页不闪黑。
+ */
+::view-transition-group(.morph) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 120ms;
+}
+
+/* 减少动态效果：全部瞬时切换（与产品一致的降级口径） */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+  .route-enter {
+    animation: none !important;
+  }
+}
+/* ------------------------------------------------------------------ */
+/* 离线提示条（.ash-offline）                                          */
+/* ------------------------------------------------------------------ */
+
+/*
+ * 连不上数据服务器时，`install-fetch-base.ts` 会静默用本地缓存顶替请求，
+ * 这个条子负责**把这件事说出来**：不标出来用户就会以为看到的是最新数据。
+ *
+ * 视觉上刻意低调但无法忽视：一条贴顶的细条 + 一个脉冲小点，
+ * 用 `--c-kcal`（产品里"需要注意"的那一支），不与正常内容抢层级。
+ */
+.ash-offline {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background-color: color-mix(in srgb, var(--c-kcal) 10%, transparent);
+  color: var(--c-kcal);
+  font-size: var(--fs-100);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ash-offline .dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: var(--r-pill);
+  background-color: currentColor;
+  animation: ash-offline-pulse 1.8s var(--ease-inout) infinite;
+}
+
+@keyframes ash-offline-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ash-offline .t {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 减少动态效果：脉冲停掉，但信息仍在（不靠动画传递任何含义） */
+@media (prefers-reduced-motion: reduce) {
+  .ash-offline .dot {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+

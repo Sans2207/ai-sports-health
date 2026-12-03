@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "AI Sports Health · Mobile (Capacitor)",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    // Capacitor 类型来自 @capacitor/cli；未装依赖时 tsc 会提示找不到模块（见 README）
+    "types": ["node"]
+  },
+  "include": ["capacitor.config.ts", "scripts/**/*.mjs"],
+  "exclude": ["node_modules", "android", "ios"]
+}

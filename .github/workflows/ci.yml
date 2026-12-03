@@ -1,0 +1,145 @@
+name: CI
+
+# 质量门禁（规格 §14 P0 验收 ⑥「CI bundle 断言通过（首屏 ≤262KB）」）
+# 说明：即便是两人自用的项目也不省略 CI —— 它是唯一能防止
+# 「首屏体积悄悄从 200KB 涨到 800KB」的机制。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 构建期只需要语法合法的 URL，Prisma 不会真的连库
+  DATABASE_URL: 'postgresql://ci:ci@localhost:5432/ci?schema=public'
+  # 加密主密钥（CI 专用假值，与生产无关）
+  APP_ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+
+jobs:
+  quality:
+    name: 类型 / 单测 / 领域逻辑
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 生成 Prisma Client
+        run: pnpm --filter @ash/db run generate
+
+      - name: 校验 Prisma schema
+        run: pnpm --filter @ash/db run validate
+
+      - name: 全仓类型检查
+        run: pnpm typecheck
+
+      - name: 领域逻辑单测（packages/core）
+        run: pnpm --filter @ash/core test
+
+      - name: AI 护栏单测（packages/ai）
+        run: pnpm --filter @ash/ai test
+
+  # ── 新增：ESLint 门禁 ───────────────────────────────────────────────
+  # 为什么单独一个 job：`pnpm lint` 是本轮才真正能跑的（Next 16 移除了
+  # `next lint`，之前 `pnpm lint` 报的是 "Invalid project directory ... /lint"，
+  # 等于没有 lint）。放在独立 job 里，出问题时一眼能看出是"代码规范"还是"类型/单测"，
+  # 也不会因为 lint 的退出码掩盖类型错误。
+  #
+  # 判据：`eslint .` 必须 **0 error**（warn 不阻断；当前存量 113 条 warn 见交付报告）。
+  # 配置见仓库根 `eslint.config.mjs`（flat config），忽略清单在 `.prettierignore`。
+  lint:
+    name: ESLint 规范门禁（0 error）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 生成 Prisma Client
+        # lint 本身不需要它，但同一 job 里的 typecheck 需要 @ash/db 的生成类型
+        run: pnpm --filter @ash/db run generate
+
+      - name: ESLint（0 error 才过）
+        run: pnpm lint
+
+      - name: 全仓类型检查
+        run: pnpm typecheck
+
+      - name: 准备测试用 .env
+        # `services/device-bridge` 的单测是 `node --env-file=../../.env --test ...`，
+        # 而 .env 永不进 Git（规格 10.3）→ CI 里必须先复制一份，否则 node 直接报
+        # "Cannot find file"。这些测试是协议解析类的纯逻辑，不需要真库。
+        run: cp .env.example .env
+
+      - name: 全仓单测
+        run: pnpm test
+
+  bundle:
+    name: 构建与首屏体积断言
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: quality
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 生成 Prisma Client
+        run: pnpm --filter @ash/db run generate
+
+      - name: 构建 Web 应用
+        run: pnpm --filter @ash/web build
+        env:
+          DATA_SOURCE: demo
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: 断言首屏 JS ≤ 262KB（gzip）
+        run: node apps/web/scripts/check-bundle.mjs
+
+      - name: 上传构建报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-report
+          path: apps/web/.next/bundle-report.json
+          if-no-files-found: ignore

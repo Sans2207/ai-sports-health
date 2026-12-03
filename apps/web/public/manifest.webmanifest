@@ -1,0 +1,27 @@
+{
+  "name": "运动健康 · AI Sports Health",
+  "short_name": "运动健康",
+  "description": "AI 原生的私人健康管家：运动、身体、饮食、菜谱、食材与经期，一个库打通。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f2f0",
+  "theme_color": "#f2f2f0",
+  "categories": ["health", "fitness", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

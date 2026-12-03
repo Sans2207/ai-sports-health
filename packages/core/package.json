@@ -1,0 +1,23 @@
+{
+  "name": "@ash/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "领域逻辑：BMR/TDEE/宏量、1RM、训练容量、ACWR、训练递进、单位换算、菜谱营养计算、经期预测",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "lint": "echo \"core: 无 lint 规则\" && exit 0"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

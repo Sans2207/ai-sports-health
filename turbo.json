@@ -1,0 +1,42 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "stream",
+  "globalEnv": [
+    "NODE_ENV",
+    "DATABASE_URL",
+    "APP_ENCRYPTION_KEY",
+    "BETTER_AUTH_SECRET",
+    "RECIPE_PARSER_URL",
+    "NEXT_PUBLIC_APP_URL",
+    "BRIDGE_PORT",
+    "BRIDGE_APP_URL",
+    "BRIDGE_INGEST_TOKEN",
+    "BRIDGE_DEVICE_ID",
+    "BRIDGE_DEVICE_SOURCE",
+    "EMBEDDING_DIMENSIONS"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "start": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    }
+  }
+}

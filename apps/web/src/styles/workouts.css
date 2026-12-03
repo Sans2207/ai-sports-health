@@ -1,0 +1,1200 @@
+/*
+ * 运动模块 2026-11 改版（v3）的专属表面层。
+ *
+ * ## 为什么单独一个文件，而不是往 globals.css 里塞
+ *
+ * `docs/css-ownership.md` 规定：`globals.css`（令牌 + @tailwind + .lg*）是 Lead 独占、
+ * 而且**存量规则原地不动**是整份改版的前提。所以改版需要的"新表面"全部落在新文件里，
+ * 靠类名前缀与既有规则物理不相交。
+ *
+ * ## 前缀纪律（唯一的安全带）
+ *
+ * 本文件**只允许**出现 `wk-` 开头的类名（`.wk-card` / `.wk-hero` / …）。
+ * 原因：这个文件在 `layout.tsx` 里排在最后，任何无前缀的选择器都可能悄悄改掉
+ * 别处的 `.card` / `.hero` / `.pill` 的面貌 —— 那种回归在截图里几乎看不出来，
+ * 但会在几十个页面上同时发生。
+ *
+ * ## 禁止事项（与分层文件同一套纪律）
+ *
+ *  · 禁 `@apply`（postcss 没装 postcss-import，@apply 会**静默失效**）
+ *  · 禁 `@tailwind` / `@import`
+ *  · 禁新增 / 覆盖 `:root` 令牌
+ *  · 禁 `!important`（reduced-motion 兜底除外）
+ *  · 颜色 / 圆角 / 字号 / 时长一律引用既有令牌，不写字面量十六进制
+ *
+ * ## 改版的三个设计决定（与 `_redesign/workouts-module.html` 对齐）
+ *
+ *  ① **暖纸底 + 零描边卡片**：不再用 1px 边框区分层次，改用多层柔影 + 顶部内高光。
+ *  ② **每页恰好一张深色卡**：全页唯一的大数字住在这里，其余层级都给它让路。
+ *  ③ **组数据用填充式弹道条**：横向填充表示该组相对强度，不用"悬空的细线"。
+ */
+
+/* ══════════════════════════════════════════════════════════════════
+   ① 卡片：零描边的柔和表面
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-card {
+  position: relative;
+  border-radius: var(--r-xl);
+  background: var(--c-card);
+  box-shadow:
+    0 1px 1px rgba(38, 30, 18, 0.035),
+    0 2px 5px -2px rgba(38, 30, 18, 0.05),
+    0 16px 34px -22px rgba(38, 30, 18, 0.22),
+    inset 0 1px 0 var(--c-card);
+}
+
+/* 深色卡片内部的次级面（比背景略亮一档，用于行/块的分隔） */
+.wk-card-inset {
+  border-radius: var(--r-lg);
+  background: var(--c-card-2);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ② 深色主卡：每页唯一的大数字
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  color: #fff;
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgba(122, 107, 255, 0.42) 0%, rgba(122, 107, 255, 0) 52%),
+    linear-gradient(158deg, var(--c-surface-deep-2) 0%, var(--c-surface-deep) 100%);
+  box-shadow:
+    0 1px 2px rgba(10, 10, 16, 0.2),
+    0 10px 24px -12px rgba(10, 10, 16, 0.45),
+    0 40px 64px -32px rgba(10, 10, 16, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.075);
+}
+
+/* 右上角的极淡紫光：让深卡读作"有光源的实体"而不是一块涂黑 */
+.wk-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 8% 0%, rgba(122, 107, 255, 0.22), transparent 58%);
+}
+
+.wk-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 深卡上的微标签（"今日 · 11 月 3 日 周二" 这类） */
+.wk-kicker {
+  font-size: var(--fs-75);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: color-mix(in srgb, #fff 62%, transparent);
+}
+
+/* 深卡上的分隔线 */
+.wk-hero-line {
+  border-top: 1px solid color-mix(in srgb, #fff 13%, transparent);
+}
+
+/* 深卡上的大数字：800 字重 + 紧字距，是"贵"与"土"差别最大的一处 */
+.wk-bignum {
+  font-size: var(--fs-num);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ③ 区块标题（"动作与组  5 个动作 · 16 组"）
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-sechead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 4px var(--sp-2);
+}
+
+.wk-sechead > h2,
+.wk-sechead > h3 {
+  margin: 0;
+  font-size: var(--fs-300);
+  font-weight: 750;
+  letter-spacing: -0.028em;
+  color: var(--c-ink);
+}
+
+.wk-sechead-tail {
+  margin-left: auto;
+  font-size: var(--fs-75);
+  font-weight: 650;
+  color: var(--c-ink-3);
+  letter-spacing: 0.005em;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ④ 组数据：填充式弹道条
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-setrow {
+  position: relative;
+  /*
+   * 三栏定宽 grid：序号 / 重量×次数 / RIR。
+   *
+   * 为什么不用 flex：flex 的间距随内容长度漂移，394px 上实测
+   * 「102.5 kg × 9」+「RIR 2」两项会挤成 `× 9RIR 2`（中间没有空隙）。
+   * grid 的 `gap` 是固定值，栏宽也可以精确控制。
+   *
+   * `min-width: 0` 让本行作为 flex/grid item 时可以被压缩，
+   * 否则内容宽度会撑宽父容器（表现为整页横向溢出）。
+   */
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  padding: 6px 2px;
+}
+
+/* 填充条：绝对定位在行背后，宽度由内联 style 给百分比 */
+.wk-setfill {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  border-radius: var(--r-md);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c-key) 16%, transparent),
+    color-mix(in srgb, var(--c-key) 4%, transparent)
+  );
+}
+
+.wk-setrow[data-warmup='true'] .wk-setfill {
+  background: color-mix(in srgb, var(--c-ink) 4.5%, transparent);
+}
+
+/*
+ * 让文字层浮在填充条上方。
+ *
+ * ⚠️ 这里**必须排除 `.wk-setfill`**。
+ * 原写法是 `.wk-setrow > *`，它同样命中了填充条，且与 `.wk-setfill`
+ * 权重相同、位置更靠后 → 把 `position: absolute` 覆盖成 `relative`。
+ * 后果不只是"填充条不再贴底"：它变成了**第一个 grid item**，
+ * 于是序号被挤到第 2 格、重量到第 3 格、RIR 掉到第二行 ——
+ * 每行的 RIR 都独占一行，行高翻倍。实测过两次才发现是这条选择器干的。
+ */
+.wk-setrow > *:not(.wk-setfill) {
+  position: relative;
+}
+
+.wk-setidx {
+  width: 17px;
+  flex: none;
+  text-align: center;
+  font-size: var(--fs-nano);
+  font-weight: 750;
+  color: var(--c-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 热身组的序号位：不写数字，写一个「热」字。
+   这样热身标记不占额外的网格格，整行仍然只有 3 栏。 */
+.wk-setidx[data-warmup='true'] {
+  color: var(--c-kcal);
+  font-weight: 600;
+}
+
+.wk-setload {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-100);
+  color: var(--c-ink-2);
+  font-variant-numeric: tabular-nums;
+  /*
+   * 单行 + 溢出切掉。
+   *
+   * 试过三种排法，只有这种在 394px 上不炸：
+   *   ① `white-space: normal` → 「150 / kg / × / 14」竖排，读不出来；
+   *   ② 内层 flex-wrap + 左 nowrap → 热身徽标的固有宽度让 flex 基准变大，
+   *      整行反而撑到 438px（比容器宽 100px）；
+   *   ③ 现在这个：整行 nowrap，`overflow: hidden` 兜底。
+   *
+   * 关键前提是**容量那一项已经从这个行里移走**（放到分组标题上），
+   * 所以实际最长的一行是「热身 97.5 kg × 10」——394px 放得下，
+   * `overflow: hidden` 只是应对"重量是 4 位数"这类极端值。
+   */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wk-setload-main {
+  white-space: nowrap;
+}
+
+.wk-setload > b {
+  font-size: var(--fs-200);
+  font-weight: 600;
+  color: var(--c-ink);
+  letter-spacing: -0.02em;
+}
+
+.wk-setrir {
+  flex: none;
+  font-size: var(--fs-nano);
+  font-weight: 600;
+  color: var(--c-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑤ 心率区间堆叠条 + 行
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-hzbar {
+  display: flex;
+  gap: 2px;
+  padding: var(--sp-1) var(--sp-3) 0;
+}
+
+.wk-hzbar > i {
+  display: block;
+  height: 9px;
+  border-radius: var(--r-xs);
+}
+
+.wk-hzrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 0;
+  font-size: var(--fs-75);
+}
+
+.wk-hzdot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  flex: none;
+}
+
+.wk-hzname {
+  flex: 1;
+  font-weight: 650;
+  color: var(--c-ink-2);
+}
+
+.wk-hzval {
+  font-weight: 600;
+  color: var(--c-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-hzval > b {
+  color: var(--c-ink);
+  font-weight: 750;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑥ 一周节奏条（周一…周日 + 今天高亮）
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-week {
+  display: flex;
+  gap: 3px;
+  padding: var(--sp-2) 14px var(--sp-2);
+}
+
+.wk-week-day {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 7px 0 8px;
+  border-radius: var(--r-md);
+}
+
+.wk-week-day > span:first-child {
+  font-size: var(--fs-nano);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--c-ink-3) 55%, transparent);
+  letter-spacing: 0.02em;
+}
+
+.wk-week-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--c-line);
+}
+
+.wk-week-day[data-planned='true'] > span:first-child {
+  color: var(--c-ink-3);
+}
+
+.wk-week-day[data-planned='true'] .wk-week-dot {
+  background: color-mix(in srgb, var(--c-key) 42%, transparent);
+}
+
+.wk-week-day[data-today='true'] {
+  background: var(--c-card-2);
+}
+
+.wk-week-day[data-today='true'] > span:first-child {
+  color: var(--c-key);
+  font-weight: 600;
+}
+
+.wk-week-day[data-today='true'] .wk-week-dot {
+  background: var(--c-key);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑦ 手环实时条
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-pill);
+  flex: none;
+  background: var(--c-intake);
+  animation: wk-live-pulse 2s var(--ease-inout) infinite;
+}
+
+@keyframes wk-live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-intake) 50%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--c-intake) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-intake) 0%, transparent);
+  }
+}
+
+/* 静止态：没在推送时不闪（闪动是"有数据在来"的承诺，不能骗人） */
+.wk-live-dot[data-quiet='true'] {
+  animation: none;
+  background: var(--c-ink-3);
+}
+
+/* 数据来源小徽标（"手环"） */
+.wk-srcchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--fs-nano);
+  font-weight: 750;
+  color: var(--c-key);
+  background: color-mix(in srgb, var(--c-key) 10%, transparent);
+  border-radius: var(--r-xs);
+  padding: 2px 5px;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑧ 药丸（动作名 + 参数）
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: var(--c-card-2);
+  box-shadow: inset 0 0 0 1px var(--c-line-soft);
+  font-size: var(--fs-75);
+  font-weight: 650;
+  color: var(--c-ink-2);
+  white-space: nowrap;
+}
+
+.wk-pill-param {
+  font-size: var(--fs-nano);
+  font-weight: 750;
+  color: var(--c-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑨ 设置式表单行（左标签 / 右大数字）
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-frow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 12px 0;
+  font-size: var(--fs-100);
+  color: var(--c-ink-2);
+}
+
+.wk-frow + .wk-frow {
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.wk-frow > .wk-flabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.wk-frow > .wk-fvalue {
+  font-size: var(--fs-200);
+  font-weight: 600;
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.wk-fvalue-unit {
+  font-style: normal;
+  font-size: var(--fs-75);
+  font-weight: 650;
+  color: var(--c-ink-3);
+  margin-left: 3px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑩ 肌群负荷条
+   ══════════════════════════════════════════════════════════════════ */
+
+.wk-muscle-track {
+  display: block;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--c-card-2);
+  overflow: hidden;
+}
+
+.wk-muscle-track > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--c-key);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑫ 手环页（/band）—— 无卡片结构
+
+   设计约定（与 ①–⑩ 的白卡片不同）：
+   · 这一页**不用 wk-card**。整页是一块连续的面，内容直接排在上面，
+     只用 1px 细线分区。这是它和「概览」「记录」视觉上区分开的根本手法。
+   · 两个主数字（步数 / 热量）并排，字号最大；其余数字全部退到第二、三层级。
+   · 睡眠用结构图（hypnogram）而不是比例色带 —— 那是这一页唯一的新信息。
+   · 热量是**估算值**（手环不推送 calories，见 band-derive.ts），
+     所以它用暖金色 + "估算"字样，与白色实读数区分开。
+
+   所有权：本文件 owner = A（运动层），符合 docs/css-ownership.md §2。
+   规则：原生 CSS + var()，无 @apply / @tailwind / @import / !important。
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── 页面外壳：连续面，无卡片 ── */
+.wkb {
+  /* 局部变量统一 --fx- 前缀且类作用域内，符合契约 */
+  --fx-hair: var(--c-line-soft);
+  --fx-gold: var(--c-kcal);
+  --fx-hr: var(--c-danger);
+
+  /*
+   * 铺一层整宽实底，盖住全局 AmbientBackdrop（它挂 `z-index:-1`）。
+   *
+   * ## 为什么这一页必须盖
+   *
+   * 那层光晕是给「白卡片浮在氛围上」的版式配的，而这一页**没有卡片** ——
+   * 光晕就直接透在正文和大数字底下，在「913」后面形成紫斑，
+   * 二级导航下方还会露出一条横的蓝紫亮带。在真机上看起来像渲染坏了。
+   *
+   * ## 为什么用伪元素 + 负 inset，而不是给自己 background
+   *
+   * 父级（产品页 `(app)/layout`、App 的 `<main>`）都有 `px-4` = 16px。
+   * ① 只给自己铺底色 → 左右各 16px 的缝里仍露光斑；
+   * ② 用负 margin 撑出去 → 被父级的 padding 抵消，等于没撑。
+   * 伪元素的 inset 负值可以直接铺到父容器边缘之外，且不改变自身内容盒。
+   * 顶部再探 16px 盖住 `pt-3` 那条 12px 的缝。
+   */
+  position: relative;
+  isolation: isolate;
+}
+.wkb::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  /*
+   * 底部贴自身，顶部多探 16px 盖住上面那条缝。
+   *
+   * 那一缝来自父级 `pt-3`（12px）—— 只盖自身范围的话，
+   * 二级导航与日期行之间会露出横的一条蓝紫光，真机上很明显。
+   */
+  top: calc(-1 * var(--sp-4));
+  bottom: 0;
+  inset-inline: calc(-1 * var(--sp-4));
+  background: var(--c-canvas);
+}
+
+/* ── 顶部：日期 + 连接状态点 ── */
+.wkb-datebar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0 0;
+}
+.wkb-date {
+  font-size: var(--fs-75);
+  font-weight: 600;
+  color: var(--c-ink-3);
+  letter-spacing: 0.02em;
+}
+.wkb-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-nano);
+  font-weight: 720;
+  color: var(--c-ink-3);
+  letter-spacing: 0.04em;
+}
+.wkb-link i {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-ink-3);
+  opacity: 0.55;
+  flex: none;
+}
+.wkb-link[data-on='true'] {
+  color: var(--c-intake);
+}
+.wkb-link[data-on='true'] i {
+  background: var(--c-intake);
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-intake) 14%, transparent);
+}
+
+/* ── 双主数字 ── */
+.wkb-hero {
+  padding: var(--sp-5) 0 var(--sp-6);
+}
+.wkb-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+.wkb-dq {
+  min-width: 0;
+}
+.wkb-huge {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: clamp(2.5rem, 11.5vw, 3.2rem);
+  font-weight: 850;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+.wkb-huge em {
+  font-style: normal;
+  font-size: var(--fs-75);
+  font-weight: 600;
+  color: var(--c-ink-3);
+  letter-spacing: 0;
+}
+/* 热量：暖金色。它是估算的消耗，不是完成度，必须与步数区分 */
+.wkb-huge[data-k='kcal'] {
+  color: var(--fx-gold);
+}
+.wkb-huge[data-k='kcal'] em {
+  color: color-mix(in srgb, var(--fx-gold) 52%, transparent);
+}
+
+/* 细进度线 */
+.wkb-track {
+  margin-top: var(--sp-3);
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--c-line);
+  overflow: hidden;
+}
+.wkb-track > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--c-ink);
+  transition: width var(--d-med) var(--ease-out);
+}
+.wkb-track[data-k='kcal'] > span {
+  background: var(--fx-gold);
+}
+
+.wkb-sub {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-nano);
+  font-weight: 680;
+  color: var(--c-ink-3);
+  letter-spacing: 0.01em;
+}
+.wkb-sub b {
+  color: var(--c-ink-2);
+  font-weight: 600;
+}
+
+/* 同步行：状态文字在左，一键同步按钮在右 */
+.wkb-syncbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+/* 一键同步：小尺寸实心按钮。常驻，不只在空态出现 */
+.wkb-syncbtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--c-ink);
+  color: var(--c-card);
+  font-family: inherit;
+  font-size: var(--fs-nano);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    transform var(--d-fast) var(--ease-out),
+    opacity var(--d-quick) var(--ease-out);
+}
+.wkb-syncbtn:active {
+  transform: scale(0.94);
+}
+.wkb-syncbtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* 同步中：图标旋转。reduced-motion 下由文件末尾的统一规则停掉 */
+.wkb-spin {
+  animation: wkb-rot 0.8s linear infinite;
+}
+@keyframes wkb-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 同步信息：主数字之下单独一行 */
+.wkb-sync {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-nano);
+  font-weight: 680;
+  color: var(--c-ink-3);
+  opacity: 0.85;
+}
+.wkb-sync svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+/* ── 三格指标：竖细线分隔，无背景无卡片 ── */
+.wkb-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: var(--sp-4) 0;
+  border-top: 1px solid var(--fx-hair);
+  border-bottom: 1px solid var(--fx-hair);
+}
+.wkb-trio > div {
+  position: relative;
+  min-width: 0;
+}
+.wkb-trio > div + div {
+  padding-left: var(--sp-3);
+}
+/* GOTCHA：这里必须用 ::before 画线而不是 border-left，
+   否则 1px 边框会把 grid 列宽算进去，右侧最后一格被挤窄 */
+.wkb-trio > div + div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--fx-hair);
+}
+.wkb-trio .k {
+  display: block;
+  font-size: var(--fs-nano);
+  font-weight: 720;
+  color: var(--c-ink-3);
+  letter-spacing: 0.05em;
+}
+.wkb-trio .v {
+  margin-top: 5px;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: var(--fs-450);
+  font-weight: 850;
+  color: var(--c-ink);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.wkb-trio .v em {
+  font-style: normal;
+  font-size: var(--fs-nano);
+  font-weight: 600;
+  color: var(--c-ink-3);
+  letter-spacing: 0;
+}
+.wkb-trio [data-k='hr'] .v {
+  color: var(--fx-hr);
+}
+.wkb-trio [data-k='bat'][data-low='true'] .v {
+  color: var(--fx-gold);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   睡眠结构图
+   ══════════════════════════════════════════════════════════════════ */
+.wkb-sleep {
+  padding: var(--sp-5) 0 var(--sp-1);
+  border-bottom: 1px solid var(--fx-hair);
+}
+.wkb-sechead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-bottom: 2px;
+}
+.wkb-sechead h2 {
+  margin: 0;
+  font-size: var(--fs-300);
+  font-weight: 840;
+  letter-spacing: -0.03em;
+  color: var(--c-ink);
+}
+.wkb-sechead .r {
+  margin-left: auto;
+  font-size: var(--fs-75);
+  font-weight: 680;
+  color: var(--c-ink-3);
+}
+.wkb-sechead .r b {
+  color: var(--c-ink);
+  font-weight: 840;
+}
+
+/* 图：左列阶段标签 + SVG */
+.wkb-hypno {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.wkb-ylab {
+  flex: none;
+  width: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+.wkb-ylab span {
+  font-size: var(--fs-nano);
+  font-weight: 720;
+  color: var(--c-ink-3);
+  opacity: 0.75;
+  text-align: right;
+  line-height: 1;
+}
+.wkb-hypno svg {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+}
+.wkb-timeaxis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-left: 34px;
+}
+.wkb-timeaxis span {
+  font-size: var(--fs-nano);
+  font-weight: 600;
+  color: var(--c-ink-3);
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 各阶段合计 */
+/* 列数随实际上报的阶段数变化（手环只报 deep/light，就是 2 列）。
+   写死 4 列会让 2 个数据挤在左边两格，右边空一半。 */
+.wkb-stages {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-top: var(--sp-4);
+  padding-bottom: var(--sp-4);
+}
+.wkb-stages > div {
+  position: relative;
+  min-width: 0;
+}
+.wkb-stages > div + div {
+  padding-left: var(--sp-2);
+}
+.wkb-stages > div + div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--fx-hair);
+}
+.wkb-stages .sk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-nano);
+  font-weight: 720;
+  color: var(--c-ink-3);
+}
+.wkb-stages .sk i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  flex: none;
+}
+.wkb-stages .sv {
+  margin-top: 3px;
+  font-size: var(--fs-300);
+  font-weight: 840;
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+/* 只有总时长、没有分段时的说明（不画图） */
+.wkb-sleepflat {
+  margin: var(--sp-3) 0 var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--c-card-2);
+  font-size: var(--fs-75);
+  line-height: 1.55;
+  color: var(--c-ink-3);
+  font-weight: 640;
+}
+
+/* ── 体征一行 ── */
+.wkb-vitals {
+  display: flex;
+  padding: var(--sp-4) 0;
+  border-bottom: 1px solid var(--fx-hair);
+}
+.wkb-vitals > div {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.wkb-vitals > div + div {
+  padding-left: var(--sp-3);
+}
+.wkb-vitals > div + div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--fx-hair);
+}
+.wkb-vitals .k {
+  font-size: var(--fs-nano);
+  font-weight: 720;
+  color: var(--c-ink-3);
+}
+.wkb-vitals .v {
+  margin-top: 4px;
+  font-size: var(--fs-300);
+  font-weight: 840;
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.wkb-vitals .v em {
+  font-style: normal;
+  font-size: var(--fs-nano);
+  font-weight: 680;
+  color: var(--c-ink-3);
+  margin-left: 1px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   设备区
+   ══════════════════════════════════════════════════════════════════ */
+.wkb-dev {
+  padding: var(--sp-3) 0 var(--sp-6);
+}
+.wkb-drow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  min-height: var(--tap-min);
+}
+.wkb-drow + .wkb-drow {
+  border-top: 1px solid var(--fx-hair);
+}
+.wkb-dicon {
+  width: 33px;
+  height: 33px;
+  border-radius: var(--r-md);
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c-ink) 5%, transparent);
+  color: var(--c-ink-3);
+}
+.wkb-dicon[data-tone='ok'] {
+  background: color-mix(in srgb, var(--c-intake) 10%, transparent);
+  color: var(--c-intake);
+}
+.wkb-dinfo {
+  min-width: 0;
+  flex: 1;
+}
+.wkb-dinfo b {
+  display: block;
+  font-size: var(--fs-200);
+  font-weight: 810;
+  color: var(--c-ink);
+  letter-spacing: -0.015em;
+}
+.wkb-dinfo span {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-nano);
+  color: var(--c-ink-3);
+  font-weight: 650;
+}
+
+/* 开关（手环页自用，与 controls.css 的通用开关解耦） */
+.wkb-switch {
+  position: relative;
+  width: 42px;
+  height: 25px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  background: var(--c-line);
+  transition: background var(--d-quick) var(--ease-out);
+}
+.wkb-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: var(--r-pill);
+  background: var(--c-card);
+  box-shadow: var(--sh-1);
+  transition: transform var(--d-quick) var(--ease-spring);
+}
+.wkb-switch[aria-checked='true'] {
+  background: var(--c-intake);
+}
+.wkb-switch[aria-checked='true']::after {
+  transform: translateX(17px);
+}
+
+/* 冲突提示 */
+.wkb-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 2px;
+  padding: var(--sp-3) 0 0;
+  border-top: 1px solid var(--fx-hair);
+  font-size: var(--fs-nano);
+  line-height: 1.58;
+  color: var(--c-ink-3);
+  font-weight: 660;
+}
+.wkb-warn svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--fx-gold);
+}
+
+/* 高级折叠 */
+.wkb-adv {
+  border-top: 1px solid var(--fx-hair);
+}
+.wkb-adv > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-75);
+  font-weight: 780;
+  color: var(--c-ink-3);
+}
+.wkb-adv > summary::-webkit-details-marker {
+  display: none;
+}
+.wkb-adv > summary svg {
+  margin-left: auto;
+  transition: transform var(--d-quick) var(--ease-out);
+}
+.wkb-adv[open] > summary svg {
+  transform: rotate(180deg);
+}
+.wkb-advbody {
+  padding-bottom: var(--sp-2);
+}
+.wkb-advrow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-nano);
+  font-weight: 670;
+  color: var(--c-ink-3);
+}
+.wkb-advrow + .wkb-advrow {
+  border-top: 1px solid var(--fx-hair);
+}
+.wkb-advrow .v {
+  margin-left: auto;
+  font-weight: 820;
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 空态 ── */
+.wkb-empty {
+  padding: var(--sp-5) 0;
+}
+.wkb-empty .t {
+  margin: 0;
+  font-size: clamp(1.85rem, 8.4vw, 2.3rem);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  color: var(--c-ink);
+}
+.wkb-empty .d {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-75);
+  font-weight: 680;
+  color: var(--c-ink-3);
+}
+
+/* ── 骨架（加载中）：结构与真实内容一致，避免跳动 ── */
+.wkb-skel {
+  border-radius: var(--r-sm);
+  background: var(--c-canvas-2);
+  animation: wkb-breathe 1.6s var(--ease-inout) infinite;
+}
+@keyframes wkb-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ── 桌面端：这一页在宽屏下居中且不超出阅读宽度 ── */
+@media (min-width: 1024px) {
+  .wkb {
+    max-width: 720px;
+  }
+  .wkb-huge {
+    font-size: clamp(3rem, 4vw, 3.8rem);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ⑪ 减少动效：闪动停掉，信息不丢
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-live-dot {
+    animation: none;
+  }
+  /* 旋转停掉：状态靠按钮文字「同步中」传达，不依赖动效 */
+  .wkb-spin {
+    animation: none;
+  }
+  /*
+   * 骨架的呼吸动效停掉。
+   *
+   * 它是纯装饰：加载中这件事由 `aria-busy` 和骨架块本身传达，
+   * 脉冲只是让等待不那么干。前庭敏感的用户会被持续明暗闪动困扰，
+   * 之前漏了这一条（只覆盖了 `.wkb-spin`）。
+   */
+  .wkb-skel {
+    animation: none;
+  }
+  /*
+   * 开关滑块的位移过渡改为瞬时。
+   * 位移本身仍有（开=右、关=左），只是不再动画 ——
+   * 关掉过渡不会让人不知道状态，反而更干脆。
+   */
+  .wkb-switch,
+  .wkb-switch::after {
+    transition: none;
+  }
+  /* 「高级」箭头的 180° 旋转改为瞬时（展开/收起本身仍是即时反馈） */
+  .wkb-adv > summary svg {
+    transition: none;
+  }
+}
+/*
+ * 诊断行（.wkb-advrow[data-diag]）
+ *
+ * 「高级」里有两行是排查用的原始数据：电量应答字节、睡眠原始分期。
+ * 它们比普通值长得多（`120:43/0 120:58/12 …` 一串），
+ * 用默认的 `.v`（`margin-left:auto` + `tabular-nums`、不换行）会把
+ * 布局撑破 —— 值会溢出容器或把左边的标签挤没。
+ *
+ * 所以这两行改成**上下两段**：标签一行、值单独一段可换行，
+ * 长串在里面自然折行，不挤压其它行。
+ * 用 `[data-diag]` 限定，不影响原有的三行设备信息。
+ */
+.wkb-advrow[data-diag] {
+  display: block;
+}
+.wkb-advrow[data-diag] .v {
+  display: block;
+  margin-left: 0;
+  margin-top: 2px;
+  font-weight: 600;
+  font-variant-numeric: normal;
+  word-break: break-all;
+  line-height: 1.45;
+  color: var(--c-ink-2);
+}
+

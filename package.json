@@ -1,0 +1,55 @@
+{
+  "name": "ai-sports-health",
+  "version": "0.1.0",
+  "private": true,
+  "description": "运动健康 · AI Sports Health —— AI 原生的私人健康管家（自托管，2 人私用）",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "start": "turbo run start",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:core": "pnpm --filter @ash/core test",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\"",
+    "db:generate": "pnpm --filter @ash/db generate",
+    "db:migrate": "pnpm --filter @ash/db migrate",
+    "db:seed": "pnpm --filter @ash/db seed",
+    "db:partition": "pnpm --filter @ash/db partition",
+    "import:mifitness": "pnpm --filter @ash/db import:mifitness",
+    "import:gadgetbridge": "pnpm --filter @ash/db import:gadgetbridge",
+    "import:gadgetbridge-huami": "pnpm --filter @ash/db import:gadgetbridge-huami",
+    "docker:up": "docker compose -f docker/docker-compose.yml up -d",
+    "docker:scraper": "docker compose -f docker/docker-compose.yml --profile scraper up -d",
+    "qa": "node scripts/e2e/run.mjs",
+    "qa:seed": "pnpm --filter @ash/db run seed:full",
+    "qa:verify": "pnpm --filter @ash/db run seed:verify",
+    "qa:unit": "pnpm -r --filter \"!@ash/mobile\" exec node --test 2>/dev/null || true"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.4.3",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^22.10.5",
+    "axe-core": "^4.14.0",
+    "eslint": "9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.13.0",
+    "playwright": "^1.64.1",
+    "prettier": "^3.4.2",
+    "turbo": "^2.5.4",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.72.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "three": "^0.171.0"
+    }
+  }
+}

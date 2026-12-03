@@ -1,0 +1,119 @@
+/* ============================================================================
+ * toast.css —— 自绘 Toast 胶囊（E42）  owner: Lead
+ * ----------------------------------------------------------------------------
+ * 替代 sonner（首屏 −10.5 KB gz）。
+ * 契约见 docs/css-ownership.md：原生 CSS + var()，禁 @apply。
+ *
+ * 为什么用"反色墨胶囊"而不是玻璃：
+ *   ① Toast 是**唯一会出现在任意页面最上层**的东西，玻璃要 backdrop root，
+ *      一旦祖先里有 filter/mask（方案 §2.2 的雷区）就会变成一块脏灰；
+ *   ② `--c-ink` 在亮/暗主题里天然反色（亮=近黑、暗=近白），
+ *      配 `--c-canvas` 做文字色，**一套规则在两种主题下都自动是"反色胶囊"**，
+ *      这正是 iOS 通知与高端产品读作"贵"的那个东西。
+ * ========================================================================== */
+
+.fx-toast-layer {
+  position: fixed;
+  top: max(calc(var(--sp-3, 12px) + env(safe-area-inset-top, 0px)), 12px);
+  left: 0;
+  right: 0;
+  z-index: var(--z-toast, 60);
+  display: flex;
+  justify-content: center;
+  /* 容器本身不吃事件，只有胶囊吃 —— 否则顶部 60px 会变成点击黑洞 */
+  pointer-events: none;
+  padding-inline: var(--content-pad, 16px);
+}
+
+.fx-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2, 8px);
+  max-width: min(92vw, 460px);
+  min-height: 44px;
+  padding: 10px var(--sp-4, 16px);
+  border-radius: var(--r-pill);
+
+  /* 反色胶囊：--c-ink 在两套主题里自动取反，--c-canvas 同理 */
+  background: var(--c-ink);
+  color: var(--c-canvas);
+
+  box-shadow:
+    var(--sh-3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  font-size: var(--fs-200);
+  line-height: var(--lh-body);
+  font-weight: 500;
+  letter-spacing: var(--ls-label);
+
+  /* 进入用过渡而非 keyframes：过渡天然可中断（方案 §3.6） */
+  transition:
+    opacity var(--d-quick) var(--ease-out),
+    transform var(--d-quick) var(--ease-out);
+}
+
+.fx-toast[data-state='entering'],
+.fx-toast[data-state='exiting'] {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.96);
+}
+
+.fx-toast__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  opacity: 0.9;
+}
+
+.fx-toast__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* 长错误信息两行封顶，超出省略 —— Toast 不该变成一段话 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fx-toast__action {
+  flex: none;
+  min-height: 32px;
+  padding-inline: var(--sp-2, 8px);
+  border-radius: var(--r-sm);
+  font-weight: 600;
+  font-size: var(--fs-200);
+  /* 文字色用 canvas，底色透出胶囊 —— 不再叠第二层色块 */
+  color: var(--c-canvas);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 失败态：只换图标颜色，不换胶囊底色 ——
+   否则一屏里出现两种胶囊，反色的"贵"就散掉了（方案 §1.3-2） */
+.fx-toast[data-tone='error'] .fx-toast__icon {
+  color: var(--c-danger);
+}
+
+/* ── 降级 ─────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .fx-toast {
+    transition: opacity var(--d-quick) linear;
+  }
+  .fx-toast[data-state='entering'],
+  .fx-toast[data-state='exiting'] {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .fx-toast {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}

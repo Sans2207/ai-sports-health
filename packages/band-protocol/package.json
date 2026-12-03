@@ -1,0 +1,25 @@
+{
+  "name": "@ash/band-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "小米穿戴私有协议栈（零 Node 依赖）：L1 分帧 / L2 会话加密 / kdf_miwear 认证 / WearPacket protobuf / 内存取证",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "lint": "echo \"band-protocol: 无 lint 规则\" && exit 0"
+  },
+  "dependencies": {
+    "protobufjs": "^7.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,974 @@
+// ============================================================================
+// 运动健康 · AI Sports Health —— Prisma Schema
+// 依据《ai运动健康-完整规格说明 v1.2》§7.2 逐条落地。
+//
+// 命名约定：
+//   模型名保持 CamelCase（贴近 TS 用法），表名与字段名统一 snake_case
+//   （规格 §9.2 的字段映射表、§9.3 的幂等去重键都按 snake_case 书写）。
+//
+// Prisma 之外用原生 SQL 处理的部分见 packages/db/sql/：
+//   - 001_extensions.sql      pg_trgm / pgvector 扩展
+//   - 002_health_sample_partition.sql  health_sample 按月分区
+//   - 003_indexes.sql         全文检索 GIN / 向量 ivfflat 索引
+//   - 004_functions.sql       审计回滚、日聚合物化等辅助函数
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  // ⚠️ 相对 **schema 文件所在目录**（packages/db/）解析：
+  // 必须是 "./generated/client"（即 packages/db/generated/client），
+  // 才能与 packages/db/src/index.ts 的 `../generated/client` 以及 .gitignore 对上。
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================ 用户与家庭 ============================
+
+model User {
+  id           BigInt     @id @default(autoincrement())
+  email        String     @unique
+  name         String
+  avatarUrl    String?    @map("avatar_url")
+  passwordHash String     @map("password_hash") // scrypt 哈希，见 apps/web/src/lib/auth/password.ts
+  householdId  BigInt?    @map("household_id")
+  household    Household? @relation(fields: [householdId], references: [id])
+  profile      Profile?
+  sessions     Session[]
+  createdAt    DateTime   @default(now()) @map("created_at")
+  deletedAt    DateTime?  @map("deleted_at") // 软删除
+
+  @@map("user")
+}
+
+/// 登录会话
+/// 注：本项目最终采用轻量自建会话（scrypt + DB 会话表），原因见 docs/DEVIATIONS.md #5
+model Session {
+  id        String   @id @default(uuid())
+  userId    BigInt   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 只存 token 的哈希，原文仅存在于 HttpOnly Cookie
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  userAgent String?  @map("user_agent")
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, expiresAt])
+  @@map("session")
+}
+
+model Household {
+  id        BigInt   @id @default(autoincrement())
+  name      String
+  members   User[]
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("household")
+}
+
+model Profile {
+  id             BigInt   @id @default(autoincrement())
+  userId         BigInt   @unique @map("user_id")
+  user           User     @relation(fields: [userId], references: [id])
+  heightCm       Float    @map("height_cm")
+  birthdate      DateTime @db.Date
+  gender         String // male / female
+  // sedentary/light/moderate/high/extreme → 1.2/1.375/1.55/1.725/1.9
+  activityLevel  String   @map("activity_level")
+  bodyFatPct     Float?   @map("body_fat_pct")
+  goalType       String   @map("goal_type") // cut / maintain / bulk
+  targetWeightKg Float?   @map("target_weight_kg")
+  // {weight:'kg', length:'cm', energy:'kcal'}
+  unitPrefs      Json     @default("{}") @map("unit_prefs")
+  // AI 个性化记忆（口味/忌口/习惯，规格 8.5）
+  aiMemory       Json     @default("{}") @map("ai_memory")
+  // F5 各模块可见性 {workout:'private'|'partner'|'shared', ...}
+  visibility     Json     @default("{}")
+
+  @@map("profile")
+}
+
+// ============================ 身体数据 ============================
+
+model BodyMeasurement {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @map("user_id")
+  date       DateTime @db.Date
+  weightKg   Float?   @map("weight_kg")
+  bodyFatPct Float?   @map("body_fat_pct")
+  // {chest:92, waist:78, hip:95, arm:32, thigh:55, custom:{}}
+  girths     Json     @default("{}")
+  source     String   @default("manual") // manual / mifitness
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, date]) // 幂等去重键（规格 9.3）
+  @@index([userId, date])
+  @@map("body_measurement")
+}
+
+model DailySummary {
+  id             BigInt   @id @default(autoincrement())
+  userId         BigInt   @map("user_id")
+  date           DateTime @db.Date
+  steps          Int?
+  caloriesBurned Float?   @map("calories_burned") // 总消耗
+  activeCalories Float?   @map("active_calories") // 主动消耗
+  sleepMin       Int?     @map("sleep_min")
+  // {deep, light, rem, awake} 分钟
+  sleepStages    Json?    @map("sleep_stages")
+  restingHr      Int?     @map("resting_hr")
+  spo2           Float?
+  stress         Int?
+  pai            Int?
+  standCount     Int?     @map("stand_count")
+  // 该行是"原始数据物化生成"还是"手工补录"（规格 9.3）
+  source         String   @default("materialized")
+  computedAt     DateTime @default(now()) @map("computed_at")
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_summary")
+}
+
+/// 首页顶部热量卡的手动补录（规格 §11.9 首页）
+/// - intakeKcal：手动补充的「今日已吃」，与饮食日记汇总**相加**
+/// - exerciseKcal：手动填的「今日运动消耗」，当天**没有**运动明细记录时生效
+///   （有运动记录时以记录汇总为准，见 apps/web 首页 page.tsx）
+model DailyManualEntry {
+  id           BigInt   @id @default(autoincrement())
+  userId       BigInt   @map("user_id")
+  date         DateTime @db.Date
+  intakeKcal   Float?   @map("intake_kcal")
+  exerciseKcal Float?   @map("exercise_kcal")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_manual_entry")
+}
+
+/// 每日代谢快照 —— 自适应代谢引擎（AME）的产物
+///
+/// 由 apps/web 的惰性任务每天计算一次（幂等：同一天重复调用只写一行），
+/// 存下当天的**全部标定结论**与**明日预测**。
+///
+/// 为什么值得持久化：
+///  ① 「上个月能掉秤、现在不掉」这类问题需要历史标定值才能回答；
+///  ② 代谢适应系数本身是时间序列信号——长期缺口下它会持续下移，
+///     这个趋势比任何单日数字都更能解释"平台期"；
+///  ③ AI 每次对话不必重算，直接读最近一行即可。
+///
+/// `payload` 里放完整的结论对象（facts / warnings / 各模型明细），
+/// 表结构只把**需要被查询与排序**的字段拎出来做列，其余原样留 JSON。
+model MetabolicSnapshot {
+  id     BigInt   @id @default(autoincrement())
+  userId BigInt   @map("user_id")
+  /// 快照对应的自然日（按用户时区算出的那一天）
+  date   DateTime @db.Date
+
+  // ---------- 输入侧：当时的基准值 ----------
+  /// 基准体重（优先取趋势直线在当天的取值，而不是最后一个读数）
+  referenceWeightKg     Float  @map("reference_weight_kg")
+  /// 公式 BMR，作为对照基线
+  formulaBmrKcal        Float  @map("formula_bmr_kcal")
+  /// 用户自填的活动档位（sedentary/light/moderate/high/extreme）
+  declaredActivityLevel String @map("declared_activity_level")
+
+  // ---------- 标定结果 ----------
+  /// 是否完成了自适应标定（数据不足时为 false，此时其余数值只作降级参考）
+  calibrated              Boolean @default(false)
+  /// 未完成标定的原因（可直接展示给用户）
+  calibrationReason       String? @map("calibration_reason")
+  /// 个性化 BMR（kcal/天）—— 引擎的核心输出
+  adaptedBmrKcal          Float   @map("adapted_bmr_kcal")
+  /// 实测每日总消耗（kcal/天），由能量平衡反推；未标定时为 null
+  measuredExpenditureKcal Float?  @map("measured_expenditure_kcal")
+  /// 代谢适应系数 = 个性化BMR / 公式BMR；<1 表示代谢低于公式预测
+  adaptationFactor        Float   @default(1) @map("adaptation_factor")
+  /// 非运动活动系数
+  activityFactor          Float   @map("activity_factor")
+  /// 活动系数的来源：steps（由步数推出）/ declared（用户自填）
+  activityFactorSource    String  @map("activity_factor_source")
+  /// 体重趋势（kg/周，负 = 掉秤）
+  trendKgPerWeek          Float   @default(0) @map("trend_kg_per_week")
+
+  // ---------- 明日预测 ----------
+  predictedWeightKg Float? @map("predicted_weight_kg")
+  predictedBmrKcal  Float? @map("predicted_bmr_kcal")
+  predictedTdeeKcal Float? @map("predicted_tdee_kcal")
+
+  // ---------- 热量目标 ----------
+  /// 按标定后的消耗重算的每日热量目标
+  dailyTargetKcal        Float @map("daily_target_kcal")
+  /// 若按公式口径会得到的目标，用于对比「标定后能多吃/少吃多少」
+  formulaBasedTargetKcal Float @map("formula_based_target_kcal")
+  goalType               String @map("goal_type")
+
+  // ---------- 数据质量 ----------
+  confidence      Float  @default(0)
+  confidenceLevel String @default("low") @map("confidence_level")
+  dataDays        Int    @default(0) @map("data_days")
+  weightPoints    Int    @default(0) @map("weight_points")
+  intakeCoverage  Float  @default(0) @map("intake_coverage")
+
+  // ---------- 运动热量个人校正 ----------
+  /// 从历史「设备报告 vs 模型估算」学到的个人系数；样本不足时为 null
+  exercisePersonalFactor Float? @map("exercise_personal_factor")
+
+  /// 完整结论（MetabolicSnapshot 序列化：summary / facts / warnings / 趋势序列等）
+  payload Json @default("{}")
+
+  /// 算法版本，便于换口径时区分历史数据
+  modelVersion String   @map("model_version")
+  computedAt   DateTime @default(now()) @map("computed_at")
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("metabolic_snapshot")
+}
+
+/// 高频时序（MiFitness 5 分钟粒度，221 万行级）
+/// ⚠️ 生产环境由 sql/002_health_sample_partition.sql 改为按月分区表；
+///    分区键必须包含在唯一约束里，因此唯一键为 (user_id, device_id, metric, ts)。
+model HealthSample {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  source    String   @default("mifitness")
+  deviceId  String   @map("device_id")
+  // heart_rate / steps / sleep / calories / spo2 / stress / valid_stand / daily.*
+  metric    String
+  ts        DateTime @db.Timestamptz
+  // 原始 Value JSON 全字段保留，不做有损裁剪（规格 9.4）
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, deviceId, metric, ts]) // 幂等去重键
+  @@index([userId, metric, ts])
+  @@index([userId, ts])
+  @@map("health_sample")
+}
+
+// ============================ 运动 ============================
+
+model Exercise {
+  id               BigInt          @id @default(autoincrement())
+  uuid             String?         @unique // wger uuid
+  name             String
+  nameEn           String?         @map("name_en")
+  description      String?         @db.Text // Markdown
+  // Legs/Back/Arms/Abs/Shoulders/Chest/Cardio/Calves
+  category         String?
+  primaryMuscles   String[]        @map("primary_muscles") // ['chest','triceps']
+  secondaryMuscles String[]        @map("secondary_muscles")
+  equipment        String[]
+  mechanics        String? // compound / isolation
+  variationGroup   Int?            @map("variation_group")
+  videoUrl         String?         @map("video_url")
+  imageUrl         String?         @map("image_url")
+  source           String          @default("wger") // wger / custom
+  license          Json            @default("{}")
+  aliases          ExerciseAlias[]
+  createdAt        DateTime        @default(now()) @map("created_at")
+
+  @@index([name])
+  @@index([category])
+  @@map("exercise")
+}
+
+model ExerciseAlias {
+  id         BigInt   @id @default(autoincrement())
+  exerciseId BigInt   @map("exercise_id")
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  alias      String
+
+  @@unique([exerciseId, alias])
+  @@map("exercise_alias")
+}
+
+model WorkoutSession {
+  id                   BigInt          @id @default(autoincrement())
+  userId               BigInt          @map("user_id")
+  // strength_training / outdoor_running / climbing_machine / ... 可自定义
+  sportType            String          @map("sport_type")
+  startAt              DateTime        @map("start_at") @db.Timestamptz
+  endAt                DateTime?       @map("end_at") @db.Timestamptz
+  // 由 MiFitness timezone 字段换算（规格 9.4），如 'Asia/Shanghai'
+  timezone             String?
+  durationS            Int?            @map("duration_s")
+  movingDurationS      Int?            @map("moving_duration_s")
+  pauseDurationS       Int?            @map("pause_duration_s")
+  distanceKm           Float?          @map("distance_km")
+  avgPaceSecKm         Int?            @map("avg_pace_sec_km")
+  bestPaceSecKm        Int?            @map("best_pace_sec_km")
+  avgSpeedKmh          Float?          @map("avg_speed_kmh")
+  maxSpeedKmh          Float?          @map("max_speed_kmh")
+  avgHr                Int?            @map("avg_hr")
+  maxHr                Int?            @map("max_hr")
+  minHr                Int?            @map("min_hr")
+  // {warmup,fat_burn,aerobic,anaerobic,extreme} 各秒数
+  hrZones              Json?           @map("hr_zones")
+  calories             Float? // 主动
+  totalCalories        Float?          @map("total_calories") // 总
+  trainEffect          Float?          @map("train_effect")
+  aerobicEffectLevel   Int?            @map("aerobic_effect_level")
+  anaerobicEffectLevel Int?            @map("anaerobic_effect_level")
+  trainLoad            Float?          @map("train_load")
+  trainLoadLevel       Int?            @map("train_load_level")
+  recoverHours         Int?            @map("recover_hours")
+  cadence              Int?
+  power                Int?
+  elevationGain        Float?          @map("elevation_gain")
+  altitude             Float?
+  routeGeojson         Json?           @map("route_geojson")
+  weather              Json?
+  /// 导入来源的原始行全字段（MiFitness 的 Value JSON 等），不做有损裁剪。
+  /// 目的：以后补字段映射时不必重新导出/重新导入（规格 §9.4 同款思路）。
+  extra                Json?
+  notes                String?         @db.Text
+  tags                 String[]
+  entries              ExerciseEntry[]
+  // manual / mifitness / gpx / ...
+  source               String          @default("manual")
+  deletedAt            DateTime?       @map("deleted_at")
+  createdAt            DateTime        @default(now()) @map("created_at")
+
+  @@unique([userId, startAt, sportType]) // 幂等去重键
+  @@index([userId, startAt])
+  @@index([userId, sportType, startAt])
+  @@map("workout_session")
+}
+
+model ExerciseEntry {
+  id         BigInt         @id @default(autoincrement())
+  sessionId  BigInt         @map("session_id")
+  session    WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId BigInt?        @map("exercise_id")
+  order      Int
+  notes      String?
+  sets       WorkoutSet[]
+
+  @@index([sessionId])
+  @@map("exercise_entry")
+}
+
+model WorkoutSet {
+  id       BigInt        @id @default(autoincrement())
+  entryId  BigInt        @map("entry_id")
+  entry    ExerciseEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  setIndex Int           @map("set_index")
+  weightKg Float?        @map("weight_kg")
+  reps     Int?
+  rir      Int? // Reps In Reserve
+  restS    Int?          @map("rest_s")
+  isWarmup Boolean       @default(false) @map("is_warmup")
+  // normal / superset / dropset / failure
+  setType  String        @default("normal") @map("set_type")
+
+  @@index([entryId])
+  @@map("workout_set")
+}
+
+model TrainingPlan {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  name      String
+  cycleType String?   @map("cycle_type") // hypertrophy / cut / deload
+  days      PlanDay[]
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("training_plan")
+}
+
+model PlanDay {
+  id      BigInt       @id @default(autoincrement())
+  planId  BigInt       @map("plan_id")
+  plan    TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  weekday Int // 1..7
+  name    String // '推' '拉' '腿'
+  slots   PlanSlot[]
+
+  @@unique([planId, weekday])
+  @@map("plan_day")
+}
+
+model PlanSlot {
+  id          BigInt  @id @default(autoincrement())
+  dayId       BigInt  @map("day_id")
+  day         PlanDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exerciseId  BigInt  @map("exercise_id")
+  order       Int
+  targetSets  Int     @map("target_sets")
+  // {type:'weight'|'reps'|'rir', step:2.5, maxReps:12, ...} 参考 wger slot_entry
+  progression Json    @default("{}")
+
+  @@map("plan_slot")
+}
+
+model PersonalRecord {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @map("user_id")
+  exerciseId BigInt?  @map("exercise_id")
+  // 1rm / max_weight / best_pace / longest_distance / max_volume / max_train_load
+  type       String
+  value      Float
+  achievedAt DateTime @map("achieved_at")
+  sessionId  BigInt?  @map("session_id")
+
+  @@index([userId, exerciseId, type])
+  @@map("personal_record")
+}
+
+model EquipmentItem {
+  id              BigInt  @id @default(autoincrement())
+  userId          BigInt  @map("user_id")
+  name            String
+  type            String // shoes / bike / racket ...
+  totalDistanceKm Float   @default(0) @map("total_distance_km")
+  wearThresholdKm Float?  @map("wear_threshold_km")
+  isActive        Boolean @default(true) @map("is_active")
+
+  @@index([userId])
+  @@map("equipment_item")
+}
+
+// ============================ 食材与营养 ============================
+
+model Food {
+  id               BigInt               @id @default(autoincrement())
+  name             String
+  category         String?
+  brand            String?
+  barcode          String?              @unique
+  kcal100g         Float?               @map("kcal_100g")
+  protein100g      Float?               @map("protein_100g")
+  fat100g          Float?               @map("fat_100g")
+  saturatedFat100g Float?               @map("saturated_fat_100g")
+  carbs100g        Float?               @map("carbs_100g")
+  sugar100g        Float?               @map("sugar_100g")
+  fiber100g        Float?               @map("fiber_100g")
+  sodium100g       Float?               @map("sodium_100g") // mg
+  cholesterol100g  Float?               @map("cholesterol_100g") // mg
+  isVegan          Boolean              @default(false) @map("is_vegan")
+  isVegetarian     Boolean              @default(false) @map("is_vegetarian")
+  nutriScore       String?              @map("nutri_score")
+  /**
+   * 完整营养成分面板（超出上面 10 个"计算用"列的其余项目）。
+   *
+   * 存 JSON 而不是加 26 个列：来源（中国食物成分表）本身有 36 项，
+   * 且以后从营养标签/AI 补录时可能带新的项目；JSON 免迁移。
+   * 结构见 core 的 FoodNutrientPanel（键名 + 单位字典也在 core，前后端与 AI 共用一份）。
+   *
+   * 注意：上面那 10 个列是"计算用"的权威值，两者由同一个导入器一起写入，不会各写各的。
+   */
+  nutrients        Json?                @map("nutrients")
+  /**
+   * 外部数据源主键，如 `nlc:371`（中国食物成分表查询平台的食物 id）。
+   * 用于**可重复导入**时的幂等 upsert：重跑导入器不会产生重复食材。
+   * 手工录入 / AI 补录的食材没有外部主键，为 null（Postgres 唯一索引允许多个 null）。
+   */
+  sourceRef        String?              @unique @map("source_ref")
+  // manual / usda / off / china_table / ai_estimated
+  source           String               @default("manual")
+  // confirmed / ai_estimated（规格 3.5 待确认标记）
+  confidence       String               @default("confirmed")
+  // null = 公共库
+  householdId      BigInt?              @map("household_id")
+  aliases          FoodAlias[]
+  conversions      FoodUnitConversion[]
+  createdAt        DateTime             @default(now()) @map("created_at")
+  deletedAt        DateTime?            @map("deleted_at")
+
+  @@index([name])
+  @@index([householdId])
+  @@map("food")
+}
+
+model FoodAlias {
+  id     BigInt @id @default(autoincrement())
+  foodId BigInt @map("food_id")
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  alias  String
+
+  @@unique([foodId, alias])
+  @@index([alias])
+  @@map("food_alias")
+}
+
+model Unit {
+  id           BigInt               @id @default(autoincrement())
+  name         String               @unique // 克 / 碗 / 勺 / 个
+  plural       String?
+  abbreviation String?
+  isMetric     Boolean              @default(false) @map("is_metric") // g/ml 类标准单位
+  conversions  FoodUnitConversion[]
+  items        ShoppingItem[]
+  recipeItems  RecipeIngredient[]
+
+  @@map("unit")
+}
+
+model FoodUnitConversion {
+  id     BigInt @id @default(autoincrement())
+  foodId BigInt @map("food_id")
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  unitId BigInt @map("unit_id")
+  unit   Unit   @relation(fields: [unitId], references: [id])
+  grams  Float // 1 个鸡蛋 ≈ 50g → grams=50
+
+  @@unique([foodId, unitId])
+  @@map("food_unit_conversion")
+}
+
+// ============================ 菜谱 ============================
+
+model Recipe {
+  id          BigInt             @id @default(autoincrement())
+  householdId BigInt             @map("household_id")
+  authorId    BigInt             @map("author_id")
+  name        String
+  slug        String
+  aliases     String[]
+  coverImage  String?            @map("cover_image") // attachment key
+  images      String[]
+  servings    Float              @default(1)
+  prepMin     Int?               @map("prep_min")
+  cookMin     Int?               @map("cook_min")
+  difficulty  String? // easy / medium / hard
+  cuisine     String?
+  tasteTags   String[]           @map("taste_tags") // ['辣','清淡','甜']
+  description String?            @db.Text
+  rating      Float?
+  isFavorite  Boolean            @default(false) @map("is_favorite")
+  wantToCook  Boolean            @default(false) @map("want_to_cook")
+  lastMadeAt  DateTime?          @map("last_made_at")
+  source      String             @default("manual") // manual / url / photo / ai
+  sourceUrl   String?            @map("source_url")
+  /// 灵感来源 / 出处（菜谱表头「灵感源自…」）
+  attribution String?
+  /// 成品量（克）——菜谱表头右上「成品量：700克」。
+  /// 与配料总重不同（炖煮蒸发、滤渣丢弃），所以单独存而不是从食材求和
+  yieldWeightG Float?            @map("yield_weight_g")
+  /// 版本历史（「初版：2009年；改编版：2010年」）
+  edition     String?
+  /// 脚注 [{ marker: '⑨', text: '表示占…总重量的百分比' }]
+  footnotes   Json               @default("[]")
+  ingredients RecipeIngredient[]
+  steps       RecipeStep[]
+  nutrition   RecipeNutrition?
+  categories  RecipeCategory[]   @relation("RecipeCategories")
+  tags        RecipeTag[]        @relation("RecipeTags")
+  tools       RecipeTool[]       @relation("RecipeTools")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  deletedAt   DateTime?          @map("deleted_at")
+
+  @@unique([householdId, slug])
+  @@index([householdId, name])
+  @@map("recipe")
+}
+
+model RecipeIngredient {
+  id           BigInt  @id @default(autoincrement())
+  recipeId     BigInt  @map("recipe_id")
+  recipe       Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  foodId       BigInt? @map("food_id") // null = 未匹配到食材库（标黄提示）
+  unitId       BigInt? @map("unit_id")
+  unit         Unit?   @relation(fields: [unitId], references: [id])
+  quantity     Float?
+  /// 自由用量文本（「依需要」「依口味」「适量」），与 quantity 二选一；
+  /// 菜谱表「用量」列在 quantity 为空时显示它
+  amountText   String? @map("amount_text")
+  /// 准备说明（跟在原料名后面，如「去皮并去芯」）或原方的灰字引用
+  note         String?
+  originalText String? @map("original_text") // 解析前原文（回溯用）
+  section      String? // 分区标题（菜谱表里用横线隔开的一个食材组）
+  /// 比例基准（烘焙比例法）：这一行是 100%，其余行按「本行克数 ÷ 它的克数」取百分比。
+  /// 一道菜谱至多一行基准；没有勾选时按第一条可换算的食材兜底。
+  isRatioBase  Boolean @default(false) @map("is_ratio_base")
+  order        Int
+  isSubRecipe  Boolean @default(false) @map("is_sub_recipe")
+  subRecipeId  BigInt? @map("sub_recipe_id")
+  substitutes  Json    @default("[]") // 替代品 [{foodId, note}]
+
+  @@index([recipeId])
+  @@index([foodId])
+  @@map("recipe_ingredient")
+}
+
+model RecipeStep {
+  id                  BigInt   @id @default(autoincrement())
+  recipeId            BigInt   @map("recipe_id")
+  recipe              Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  idx                 Int
+  title               String? // 分区标题
+  text                String   @db.Text // Markdown
+  image               String?
+  linkedIngredientIds BigInt[] @map("linked_ingredient_ids") // 关联食材（步骤引用）
+
+  @@index([recipeId])
+  @@map("recipe_step")
+}
+
+/// 由 ingredients 实时计算后物化，可重算（规格 C3）
+model RecipeNutrition {
+  recipeId       BigInt   @id @map("recipe_id")
+  recipe         Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  perServingKcal Float?   @map("per_serving_kcal")
+  protein        Float?
+  fat            Float?
+  carbs          Float?
+  fiber          Float?
+  sugar          Float?
+  sodium         Float?
+  /// 成品总重（克），per100g 口径的分母
+  totalWeightG   Float?   @map("total_weight_g")
+  computedAt     DateTime @default(now()) @map("computed_at")
+  /// 未匹配食材库的项目（标黄清单）
+  missingFoodIds BigInt[] @map("missing_food_ids")
+
+  @@map("recipe_nutrition")
+}
+
+model RecipeCategory {
+  id      BigInt   @id @default(autoincrement())
+  name    String   @unique
+  recipes Recipe[] @relation("RecipeCategories")
+
+  @@map("recipe_category")
+}
+
+model RecipeTag {
+  id      BigInt   @id @default(autoincrement())
+  name    String   @unique
+  recipes Recipe[] @relation("RecipeTags")
+
+  @@map("recipe_tag")
+}
+
+model RecipeTool {
+  id      BigInt   @id @default(autoincrement())
+  name    String   @unique
+  recipes Recipe[] @relation("RecipeTools")
+
+  @@map("recipe_tool")
+}
+
+// ============================ 饮食 ============================
+
+model MealLog {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  date      DateTime  @db.Date
+  mealType  String    @map("meal_type") // breakfast / lunch / dinner / snack
+  recipeId  BigInt?   @map("recipe_id") // 二选一：按菜谱
+  servings  Float?
+  foodId    BigInt?   @map("food_id") // 或按食材克重
+  grams     Float?
+  // 快照（删菜谱不影响历史，规格 7.3）
+  kcal      Float?
+  protein   Float?
+  fat       Float?
+  carbs     Float?
+  note      String?
+  source    String    @default("manual") // manual / voice / photo / ai
+  createdAt DateTime  @default(now()) @map("created_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([userId, date])
+  @@map("meal_log")
+}
+
+model MealPlan {
+  id          BigInt          @id @default(autoincrement())
+  householdId BigInt          @map("household_id")
+  name        String          @default("备餐计划")
+  entries     MealPlanEntry[]
+
+  @@map("meal_plan")
+}
+
+model MealPlanEntry {
+  id       BigInt   @id @default(autoincrement())
+  planId   BigInt   @map("plan_id")
+  plan     MealPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  date     DateTime @db.Date
+  mealType String   @map("meal_type")
+  recipeId BigInt?  @map("recipe_id")
+  servings Float?
+  note     String?
+
+  @@unique([planId, date, mealType])
+  @@map("meal_plan_entry")
+}
+
+model ShoppingList {
+  id          BigInt         @id @default(autoincrement())
+  householdId BigInt         @map("household_id")
+  name        String
+  items       ShoppingItem[]
+
+  @@map("shopping_list")
+}
+
+model ShoppingItem {
+  id              BigInt       @id @default(autoincrement())
+  listId          BigInt       @map("list_id")
+  list            ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  foodId          BigInt?      @map("food_id")
+  label           String
+  quantity        Float?
+  unitId          BigInt?      @map("unit_id")
+  unit            Unit?        @relation(fields: [unitId], references: [id])
+  // 蔬果/肉蛋/乳制品/调味/冷冻/日用品
+  shelfGroup      String?      @map("shelf_group")
+  checked         Boolean      @default(false)
+  checkedAt       DateTime?    @map("checked_at")
+  checkedBy       BigInt?      @map("checked_by")
+  order           Int
+  sourceRecipeIds BigInt[]     @map("source_recipe_ids") // 来自哪些菜谱（聚合追溯）
+
+  @@index([listId])
+  @@map("shopping_item")
+}
+
+model PantryItem {
+  id          BigInt    @id @default(autoincrement())
+  householdId BigInt    @map("household_id")
+  foodId      BigInt    @map("food_id")
+  quantity    Float
+  unitId      BigInt?   @map("unit_id")
+  expireAt    DateTime? @map("expire_at") @db.Date
+  location    String? // 冷藏/冷冻/常温
+
+  @@index([householdId, expireAt])
+  @@map("pantry_item")
+}
+
+model WaterLog {
+  id     BigInt   @id @default(autoincrement())
+  userId BigInt   @map("user_id")
+  date   DateTime @db.Date
+  ml     Int
+  ts     DateTime @default(now())
+
+  @@index([userId, date])
+  @@map("water_log")
+}
+
+// ============================ 女性健康 ============================
+
+model CycleLog {
+  id          BigInt    @id @default(autoincrement())
+  userId      BigInt    @map("user_id")
+  startDate   DateTime  @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  flow        String? // light / medium / heavy
+  symptoms    String[] // ['腹痛','头痛','情绪波动']
+  mood        String?
+  temperature Float?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, startDate])
+  @@map("cycle_log")
+}
+
+model CyclePrediction {
+  userId         BigInt    @id @map("user_id")
+  avgCycleLength Float?    @map("avg_cycle_length")
+  nextStart      DateTime? @map("next_start") @db.Date
+  fertileWindow  Json?     @map("fertile_window") // {start, end}
+  ovulation      DateTime? @db.Date
+  computedAt     DateTime  @default(now()) @map("computed_at")
+
+  @@map("cycle_prediction")
+}
+
+// ============================ 互动 ============================
+
+model DishRequest {
+  id          BigInt    @id @default(autoincrement())
+  requesterId BigInt    @map("requester_id")
+  assigneeId  BigInt?   @map("assignee_id")
+  recipeId    BigInt?   @map("recipe_id")
+  description String?   @db.Text // 一句话点菜
+  // pending/accepted/cooking/done/cancelled/deferred
+  status      String    @default("pending")
+  rating      Int?
+  review      String?   @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+  acceptedAt  DateTime? @map("accepted_at")
+  cookingAt   DateTime? @map("cooking_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@index([requesterId, status])
+  @@index([assigneeId, status])
+  @@map("dish_request")
+}
+
+model Interaction {
+  id         BigInt   @id @default(autoincrement())
+  fromUser   BigInt   @map("from_user")
+  toUser     BigInt   @map("to_user")
+  type       String // message / like / checkin_cheer
+  targetType String?  @map("target_type")
+  targetId   BigInt?  @map("target_id")
+  content    String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([toUser, createdAt])
+  @@map("interaction")
+}
+
+model Goal {
+  id          BigInt  @id @default(autoincrement())
+  userId      BigInt? @map("user_id") // null = 共同目标
+  householdId BigInt? @map("household_id")
+  // workout_count / streak / weight ...
+  type        String
+  target      Json
+  period      String // weekly / monthly
+
+  @@map("goal")
+}
+
+model Streak {
+  userId      BigInt    @id @map("user_id")
+  type        String    @default("any_activity")
+  currentDays Int       @default(0) @map("current_days")
+  longestDays Int       @default(0) @map("longest_days")
+  lastDate    DateTime? @map("last_date") @db.Date
+
+  @@map("streak")
+}
+
+// ============================ AI ============================
+
+model AiConversation {
+  id        BigInt      @id @default(autoincrement())
+  userId    BigInt      @map("user_id")
+  title     String?
+  messages  AiMessage[]
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversation")
+}
+
+model AiMessage {
+  id             BigInt         @id @default(autoincrement())
+  conversationId BigInt         @map("conversation_id")
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user / assistant / tool
+  content        String         @db.Text
+  toolCalls      Json?          @map("tool_calls") // 工具调用记录
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  @@index([conversationId, createdAt])
+  @@map("ai_message")
+}
+
+/// 8.6 大模型配置页
+/// ⚠️ Key 用 AES-256-GCM 加密，主密钥来自环境变量 APP_ENCRYPTION_KEY（不入库不进 Git）
+model AiProviderConfig {
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt   @map("user_id")
+  purpose     String // chat / vision / stt / embedding
+  // openai / anthropic / deepseek / qwen / zhipu / moonshot / ollama / custom
+  provider    String
+  baseUrl     String   @map("base_url")
+  apiKeyEnc   String   @map("api_key_enc")
+  model       String
+  temperature Float    @default(0.7)
+  maxTokens   Int      @default(4096) @map("max_tokens")
+  isDefault   Boolean  @default(false) @map("is_default")
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, purpose, provider, model])
+  @@index([userId, purpose])
+  @@map("ai_provider_config")
+}
+
+/// 向量检索：pgvector 在 Prisma 之外用原生 SQL 建（sql/001 + sql/003）
+/// 这里只登记元信息，embedding 列由原生 SQL 维护
+model EmbeddingRecord {
+  id          BigInt   @id @default(autoincrement())
+  ownerType   String   @map("owner_type") // recipe / food / workout
+  ownerId     BigInt   @map("owner_id")
+  contentText String   @map("content_text") @db.Text
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([ownerType, ownerId])
+  @@map("embedding_record")
+}
+
+// ============================ 通用 ============================
+
+model Attachment {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?  @map("user_id")
+  s3Key     String   @unique @map("s3_key")
+  mime      String
+  sizeBytes Int      @map("size_bytes")
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("attachment")
+}
+
+model Notification {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  // train_remind / cycle / water / dish_request / pantry_expire
+  type      String
+  payload   Json
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, readAt])
+  @@map("notification")
+}
+
+/// AI 改数据可回溯、可撤销（规格 8.2 安全护栏）
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @map("user_id")
+  actor      String   @default("user") // user / ai
+  tableName  String   @map("table_name")
+  recordId   BigInt   @map("record_id")
+  action     String // insert / update / delete
+  beforeData Json?    @map("before_data")
+  afterData  Json?    @map("after_data")
+  undone     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("audit_log")
+}
+
+/// 9.3 导入可追溯
+model ImportBatch {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @map("user_id")
+  filename   String
+  // mifitness_sport / mifitness_fitness / mifitness_daily / ...
+  adapter    String
+  totalRows  Int      @map("total_rows")
+  inserted   Int
+  skipped    Int
+  durationMs Int      @map("duration_ms")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("import_batch")
+}

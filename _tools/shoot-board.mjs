@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const OUT = 'D:/baiduwangpandl/personalWork/软件/ai-sports-health/_shots/module';
+const FILE = 'file:///D:/baiduwangpandl/personalWork/软件/ai-sports-health/_redesign/workouts-module.html';
+const b = await chromium.launch();
+const p = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }).then((c) => c.newPage());
+await p.goto(FILE, { waitUntil: 'load' });
+await p.waitForTimeout(400);
+await p.screenshot({ path: `${OUT}/board.png`, fullPage: true });
+console.log('board ok');
+await b.close();

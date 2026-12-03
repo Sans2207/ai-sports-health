@@ -1,0 +1,585 @@
+/* ============================================================================
+ * controls.css —— 控制件与操作交互（E51–E84）  owner: C
+ * ----------------------------------------------------------------------------
+ * 契约见 docs/css-ownership.md。摘要：
+ *   · 只写原生 CSS + var()；禁 @apply / @tailwind / @import / :root 令牌
+ *   · 本层负责"操作的物理"：珠 / 轨道 / 按压 / 分段 / 开关 / 滑块 / 弹层
+ *   · 玻璃（.lg*）在 globals.css；本文件不得重定义
+ *
+ * ⚠️ 一条来自用户的历史决定（globals.css 有原文）：**不要挤压/抖动**。
+ *    `.lg-drop-squash` 已于 2026-10-30 删除，理由"用户明确说不要抖动"。
+ *    因此珠只做位移，形状不参与弹性表演（方案 E52 已随之撤回）。
+ *
+ * 类名契约（组件侧引用，改动要同步）：
+ *   .fx-bead-track / .fx-bead / .fx-bead-echo     packages/ui/src/bead.tsx
+ *   .fx-bead-slot / .fx-bead-label*               bead.tsx + features/controls/bead-segmented.tsx
+ *   .fx-pressable                                 packages/ui/src/press.tsx
+ *   .fx-field / .fx-field-error                   packages/ui/src/field.tsx
+ * ========================================================================== */
+
+/* ── 轨道（Rail）：珠能去的所有位置 ─────────────────────────────────────
+   命中区 44px（方案 §4B.1 / §4B.5）；视觉高度由珠的 inset 决定。
+   轨道默认是"内凹"的（--sh-inset）：珠是浮在轨道上的凸面，两者必须一凹一凸，
+   否则珠读不出"被嵌在槽里"。 */
+.fx-bead-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  border-radius: var(--r-pill);
+  /* 轨道 = **内凹**的那一半（珠是凸面）。用 canvas-2 而不是 canvas：
+     浅色下它在白卡上读作"槽"、在灰页上仍比底色深一档；
+     深色下 canvas-2 比 card 更深 —— 两个主题的方向都是"轨道比珠深"。 */
+  background: var(--c-canvas-2);
+  box-shadow: var(--sh-inset);
+  user-select: none;
+}
+
+/* 不等宽轨道：宽度贴合内容（标签型分段）。
+   组件侧同时会实测每个槽位的像素位置（bead.tsx 的 `fit` 通路）。 */
+.fx-bead-track[data-bead-fit] {
+  width: fit-content;
+}
+
+/* ── 珠（Bead）：一颗会移动的选中指示物 ───────────────────────────────────
+   位置用独立的 `translate` 属性（不是 transform），这样与 `scale` 互不干扰：
+   按压时缩放珠不会打乱它的定位。
+
+   等宽轨道的几何（纯 CSS，零布局读取、SSR 首帧即正确）：
+     珠宽   = 槽宽 - 2·inset      = `100% / count - inset*2`
+     一步   = 槽宽                = `100% + inset*2`（100% 是珠自己的宽度）
+   ⚠️ 步长**不能**写成 `i * 100%`：那样一步只有一个珠宽（= 槽宽 - 2·inset），
+      第 i 格会累计偏 i·2·inset（2 段时第二个槽位偏 3px、4 段时偏 9px），
+      珠子会越走越靠左 —— 这是实测抓到的 bug，不是估算。 */
+.fx-bead-echo,
+.fx-bead {
+  position: absolute;
+  top: var(--bead-inset-y, 4px);
+  bottom: var(--bead-inset-y, 4px);
+  left: var(--bead-inset-x, 4px);
+  width: calc(100% / var(--bead-count, 2) - var(--bead-inset-x, 4px) * 2);
+  border-radius: var(--r-pill);
+  translate: calc(var(--bead-i, 0) * (100% + var(--bead-inset-x, 4px) * 2)) 0;
+  pointer-events: none;
+}
+
+/* 不等宽轨道：宽与位移都来自实测（bead.tsx 写入 --bead-w / --bead-tx）。
+   宽度也参与过渡 —— 跨越不同宽度的槽位时珠"长/缩"一下，比瞬变更像液体。
+   ⚠️ 实测完成前珠不可见：百分比公式在不等宽槽位上会落错位置，
+      宁可晚一帧出现，也不要先闪到错的槽位（E51「不许从 0 号位飞过来」）。
+
+   ┌───────────────────────────────────────────────────────────────────────┐
+   │ 防误删 · 珠的缓动为什么是 --ease-inout，而不是更"高级"的 --ease-cinema   │
+   └───────────────────────────────────────────────────────────────────────┘
+
+   【症状】
+     位移逻辑完全正确（终点精确、时长 400ms、`getAnimations()` 里 from≠to），
+     但用户读作"跳过去"；同时"40ms 采样看不到中间值"，验收判据（≥3 个不同
+     中间值）时而过、时而不过 —— 同一份代码，第一轮测 6 个、后来只测到 2~3 个。
+
+   【根因】
+     `--ease-cinema = cubic-bezier(0.16, 1, 0.3, 1)` 是**极度前置**的减速曲线：
+     在 400ms 上它把约 83% 的位移压进前 ~95ms。于是：
+       · 视觉上：一大段位移几乎在一帧里完成 → 读作"瞬移"，剩下 300ms 只用
+         在最后几像素上"蹭"，肉眼看不出那是在动；
+       · 测量上：40ms 一档，前 2 档就已经越过 83%，中间值自然只剩 1~2 个。
+     换成 `--ease-inout = cubic-bezier(0.65, 0, 0.35, 1)`（easeInOutCubic）
+     后速度曲线对称：10 个 40ms 采样点能落在 ~8 个不同位置上，判据下 4~6 个，
+     手感从"弹一下到位"变成"加速滑过去再收住"。
+
+   【为什么容易误判】（这段最贵，别重复踩）
+     1. 终点对、时长对 → 代码评审和"看起来能跑"都会判通过，问题只在**速度分布**；
+     2. `--ease-cinema` 名字更"高级"，`0.16,1,0.3,1` 是很多设计系统里"丝滑"的
+        代表曲线 —— 下一个人做"动效优化"时几乎一定会想换回去；
+     3. 采样数量会随机器负载/帧率漂移，于是"有时 6 个有时 2 个"看起来像测量噪声，
+        不像真问题 —— 实际是曲线把可观测窗口挤没了；
+     4. 它看起来像"性能问题/掉帧"，但 CPU profile 里 JS 几乎没有、帧也没掉 ——
+        是**时间-位移映射**错了，不是渲染错了。
+
+   【结论 · 不要再换回去】
+     珠（以及任何"滑动式"选中态）用 `--ease-inout`；
+     需要"长尾缓慢收住"的电影感时，`--ease-cinema` 只在**位移很小**（<40px）
+     或**时长很短**（≤240ms）的地方用，别用在 400ms 的长距离位移上。
+     （2026-10-30 · 批次 C，由 `/stats`、`/body`、`/workouts/all`、`/me/notifications`、
+     弹层「餐次」五条轨道的 40ms 采样对照实测得出；改回 cinema 会让这五条
+     从 4~6 个中间值掉回 1~2 个。） */
+.fx-bead-track[data-bead-fit] .fx-bead,
+.fx-bead-track[data-bead-fit] .fx-bead-echo {
+  width: var(--bead-w, calc((100% - var(--bead-inset-x, 4px) * 2) / var(--bead-count, 2)));
+  translate: var(--bead-tx, 0px) 0;
+  transition:
+    translate var(--d-slow) var(--ease-inout),
+    width var(--d-lay) var(--ease-inout);
+}
+.fx-bead-track[data-bead-fit]:not([data-bead-measured]) > .fx-bead,
+.fx-bead-track[data-bead-fit]:not([data-bead-measured]) > .fx-bead-echo {
+  opacity: 0;
+}
+
+/* 珠本体：亮色=受光的凸面（顶亮底暗 + 顶缘 1px 强高光） */
+.fx-bead {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.54) 0%,
+    rgba(246, 247, 249, 0.42) 46%,
+    rgba(236, 239, 243, 0.36) 78%,
+    rgba(230, 233, 238, 0.33) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(16, 20, 26, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 1px 2px rgba(16, 20, 26, 0.1),
+    0 8px 16px -10px rgba(16, 20, 26, 0.24);
+  transition:
+    translate var(--d-slow) var(--ease-inout),
+    scale var(--d-fast) var(--ease-out);
+  will-change: translate;
+}
+
+/* 珠顶部那枚"反光带"：与底栏 .lg-drop::before 同一件事 ——
+   没有它，珠只是一个有阴影的色块；有了它，才读作"弧面玻璃上的灯带映光"。
+   （.lg-drop 在 globals.css，本文件不重定义它，只把这条材质语言搬过来。） */
+.fx-bead::before {
+  content: '';
+  position: absolute;
+  inset: 1px 10% auto;
+  height: 46%;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0));
+  filter: blur(0.5px);
+}
+
+/* 黏性拖尾：慢 80ms 跟上的模糊副本。这是"液体"而非"滑块"的全部秘密 */
+.fx-bead-echo {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.38));
+  opacity: 0.22;
+  filter: blur(7px);
+  transition: translate var(--d-slow) var(--ease-inout) 80ms;
+  will-change: translate;
+}
+
+[data-theme='dark'] .fx-bead {
+  /* 深色主题反过来：**提亮**而不是压暗。深底上要"浮起来"只能靠光 */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.13) 46%, rgba(255, 255, 255, 0.1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 8px 16px -10px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='dark'] .fx-bead-echo {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.14));
+}
+
+[data-theme='dark'] .fx-bead::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+}
+
+/* 首次挂载不做动画：避免"从 0 号位飞过来"（方案 E51 的硬要求）。
+   JS 在布局完成后移除 data-bead-instant。
+   ⚠️ 选择器必须显式压过上面那条 `[data-bead-fit]` 规则（0,3,0）：实测抓到过
+      "第一帧 invisible → 第二帧在 0 位可见 → 再滑 400ms 到位"的飞入，
+      根因就是这里少算了一级特异性（`[data-bead-instant] .fx-bead` 只有 0,2,0）。 */
+.fx-bead-track[data-bead-instant] .fx-bead,
+.fx-bead-track[data-bead-instant] .fx-bead-echo {
+  transition: none;
+}
+
+/* ── 槽位（Slot）：珠在下面滑，槽位只管文字与命中区 ─────────────────────
+   E53：选中文字的迁移用 opacity 交叉（两层同文案叠在同一格），不用 color 过渡。 */
+.fx-bead-slot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: inherit;
+  font-size: var(--fs-100);
+  line-height: var(--lh-snug);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* 不等宽轨道里槽位按内容定宽 */
+.fx-bead-track[data-bead-fit] .fx-bead-slot {
+  flex: 0 0 auto;
+  padding: 0 var(--sp-4);
+}
+
+/* hover 表面光泽（§4B.4：只细指针，α.03 淡入；不做"抬起卡片"—§12#14）。
+   z-index:-1 让它落在槽位自己的背景之下、珠之上（槽位 z-index:1 自成一层）。 */
+.fx-bead-slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--c-ink) 4%, transparent);
+  opacity: 0;
+  transition: opacity var(--d-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-bead-slot:not([aria-disabled='true']):hover::before {
+    opacity: 1;
+  }
+}
+
+/* focus-visible：双环（canvas 间隔 + --ring-focus α.35），键盘才出现。
+   底环是全局 :focus-visible 的 outline（globals.css），这里只补外侧那圈。 */
+.fx-bead-slot:focus-visible {
+  outline: 2px solid var(--ring-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ring-focus) 35%, transparent);
+}
+
+/* disabled：α.55 + aria-disabled + **非颜色线索**（cursor: not-allowed），
+   不许只靠 opacity、不许灰度滤镜（§4B.4 / §9.7）。仍可聚焦以说明原因。 */
+.fx-bead-slot[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fx-bead-slot[aria-disabled='true'] .fx-bead-label__off {
+  color: var(--c-ink-3);
+}
+
+.fx-bead-slot[aria-disabled='true'] .fx-bead-label__on {
+  color: var(--c-ink-2);
+}
+
+/* 按下时珠提前响应（E51：珠 scale .94）+ 槽位自身不缩放（珠才是被按的东西）。
+   :has() 只在真正按住**当前选中槽**时触发，按住别的槽位珠不动。
+   ⚠️ 必须排除禁用槽：`aria-disabled` 的元素照样会进 `:active`（原生 disabled 才不进），
+      不排除的话"整组禁用但珠子还在被按扁"，视觉与 aria-disabled 说谎（验收里明确要求一致）。 */
+.fx-bead-track:has(.fx-bead-slot[data-active]:not([aria-disabled='true']):active) > .fx-bead {
+  scale: 0.94;
+}
+
+/* 文字两层：off = 可读层（rest），on = 视觉层（selected）。
+   同格叠放 → 宽度取两者较大者，交叉时不重排（中文标签尤其需要）。 */
+.fx-bead-label {
+  display: inline-grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.fx-bead-label > * {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+}
+
+.fx-bead-label__off {
+  color: var(--c-ink-2);
+  font-weight: 500;
+  opacity: 1;
+  transition: opacity var(--d-quick) var(--ease-out);
+}
+
+.fx-bead-label__on {
+  color: var(--c-ink);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity var(--d-quick) var(--ease-out);
+  pointer-events: none;
+}
+
+.fx-bead-label[data-active] .fx-bead-label__off {
+  opacity: 0;
+}
+
+.fx-bead-label[data-active] .fx-bead-label__on {
+  opacity: 1;
+}
+
+/* ── 按压：所有可点元素共用（E54 / E83）─────────────────────────────────
+   三件事合起来才叫"实感"：缩放 .97 + translateY 1px + 以按压点为圆心的光环。
+   ⚠️ 用 `scale` / `translate` **独立属性**，不写 `transform` 简写：
+      组件的 transform（如 Tailwind 的 --tw-* 组合）继续生效，两者相乘而不是互相覆盖。
+   ⚠️ 不用 `filter` / `will-change`：祖先链上出现它们会新建 backdrop root，
+      把玻璃废掉（方案 §3）。 */
+.fx-pressable {
+  position: relative;
+  /* 过渡清单是**超集**：本文件在 utilities 之后，这条会覆盖 button.tsx 上的
+     Tailwind `transition-[...]`，所以 hover 的文字色 / 描边色必须一并列进来，
+     否则按下有心跳、hover 却变成硬切（实测踩到过一次）。全部是合成/绘制属性。 */
+  transition:
+    scale var(--d-fast) var(--ease-out),
+    translate var(--d-fast) var(--ease-out),
+    box-shadow var(--d-fast) var(--ease-out),
+    background-color var(--d-fast) var(--ease-out),
+    border-color var(--d-fast) var(--ease-out),
+    color var(--d-fast) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.fx-pressable:active,
+.fx-pressable[data-pressed] {
+  scale: 0.97;
+  translate: 0 1px;
+}
+
+/* 光环：radial 跟随按压点（press.tsx 写 --fx-press-x/y），两段式 ——
+   立刻 α.08（T1 的 30%）、再 T2 淡出（E83）。静止时完全透明，不影响像素基线。 */
+.fx-pressable::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--fx-press-x, 50%) var(--fx-press-y, 50%),
+    color-mix(in srgb, var(--c-ink) 9%, transparent) 0%,
+    transparent 62%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* `:active` 是主通路（任何 <button class="fx-pressable"> 都天然有它，不需要 JS）；
+   `[data-pressed]` 是 usePress 的通路，额外给得出**按压点坐标**，光环才会偏到指尖。
+   两条都指向同一个 keyframes，不会叠加成两次动画。 */
+.fx-pressable:active::after,
+.fx-pressable[data-pressed]::after {
+  animation: fx-press-halo var(--d-quick) var(--ease-out) both;
+}
+
+@keyframes fx-press-halo {
+  0% {
+    opacity: 0.08;
+  }
+  30% {
+    opacity: 0.08;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── 表单（E73 聚焦展开 / E74 校验滑入）──────────────────────────────────
+   只加"状态"，不重做外观：输入框的底、字、焦点环来自 globals.css + field.tsx 的
+   Tailwind 串，这里只补位移与错误描边，避免与工具类抢同一批属性。 */
+.fx-field {
+  transition:
+    box-shadow var(--d-fast) var(--ease-out),
+    translate var(--d-fast) var(--ease-out),
+    background-color var(--d-fast) var(--ease-out);
+}
+
+/* E73：聚焦时整行上浮 1px（阴影升档由 field.tsx 原有的 focus:shadow-* 负责） */
+.fx-field:focus,
+.fx-field:focus-visible {
+  translate: 0 -1px;
+}
+
+/* error：1px --c-danger α.55 描边 + aria-invalid（§4B.4） */
+.fx-field[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-danger) 55%, transparent);
+}
+
+/* E74：错误文案滑入（translateY -4px + α），**禁止抖动**（抖动=廉价） */
+.fx-field-error {
+  animation: fx-field-error-in var(--d-quick) var(--ease-out) both;
+}
+
+@keyframes fx-field-error-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* ── 降级 ───────────────────────────────────────────────────────────────
+   降级后**信息不能丢**：珠直接落位（不滑）、按压改用底色、文字选中态靠字重+颜色。 */
+@media (prefers-reduced-motion: reduce) {
+  .fx-bead,
+  .fx-bead-echo {
+    transition: none !important;
+  }
+
+  .fx-bead-track:has(.fx-bead-slot[data-active]:not([aria-disabled='true']):active) > .fx-bead {
+    scale: none;
+  }
+
+  .fx-bead-label__off,
+  .fx-bead-label__on {
+    transition: none !important;
+  }
+
+  .fx-pressable:active,
+  .fx-pressable[data-pressed] {
+    scale: none;
+    translate: none;
+    /* 降级后仍要给反馈：改用底色变化，不靠缩放 */
+    background-color: color-mix(in srgb, var(--c-ink) 6%, transparent);
+  }
+
+  .fx-pressable[data-pressed]::after {
+    animation: none;
+  }
+
+  .fx-pressable:active::after {
+    animation: none;
+  }
+
+  .fx-field:focus,
+  .fx-field:focus-visible {
+    translate: none;
+  }
+
+  .fx-field-error {
+    animation: none;
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* ── 更强对比（`prefers-contrast: more`）─────────────────────────────────
+   默认模式下珠几乎是"无描边"的：轨道靠一层浅底 + 1px 内阴影，珠靠"亮面 +
+   顶缘高光"。这套层次吃的是**细微明度差**，在 more 模式下用户恰恰读不出它 ——
+   实测（Playwright `prefers-contrast: more`）：轨道 border 0px、珠 border 0px、
+   选中槽 outline none，即"开了更强对比反而什么都没变"。那是假支持。
+   这里不动布局（不改尺寸/间距），只把**边界**画出来：
+     轨道一圈、珠一圈、选中槽再一圈。用 --c-ink-3 而不是 --c-line：
+     后者（#dcdcda）在 more 模式下仍然太浅。
+   ⚠️ 与下面 `forced-colors: active` 的关系：HCM 下系统会覆盖颜色，
+      所以那一块在后、且用系统色；两块不要合并。 */
+@media (prefers-contrast: more) {
+  .fx-bead-track {
+    border: 1px solid var(--c-ink-3);
+  }
+
+  .fx-bead {
+    border: 1px solid var(--c-ink-3);
+    /* 顶缘高光在 more 模式下反而削弱边界感：去掉，让描边成为唯一线索 */
+    box-shadow: none;
+  }
+
+  /* 拖尾是"运动的余像"，在 stronger contrast 下只会让边界更糊 */
+  .fx-bead-echo {
+    display: none;
+  }
+
+  /* 选中态不能只靠底色：补一圈与轨道同色的描边（outline 不占布局） */
+  .fx-bead-slot[data-active] {
+    outline: 1px solid var(--c-ink-3);
+    outline-offset: -1px;
+  }
+
+  /* 键盘焦点在 more 模式下加粗到 3px（默认 2px） */
+  .fx-bead-slot:focus-visible,
+  .fx-pressable:focus-visible {
+    outline-width: 3px;
+  }
+}
+
+/* ── 高对比模式（Windows forced-colors）────────────────────────────────
+   珠与轨道全是 box-shadow / 渐变，在 HCM 下会整体消失 = 选中态不可见
+   （2.4.7 + 1.4.11 双失败，方案 §9.5）。这里全部换成系统色。 */
+@media (forced-colors: active) {
+  .fx-bead-track {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .fx-bead {
+    background: Highlight;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .fx-bead::before {
+    display: none;
+  }
+
+  .fx-bead-echo {
+    display: none;
+  }
+
+  /* 选中态不能只靠背景色：补一道系统色描边（用 outline 以免布局跳动） */
+  .fx-bead-slot[data-active] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  /* 珠是 Highlight 实心 → 压在上面的字必须用 HighlightText 才读得出 */
+  .fx-bead-label__off {
+    color: CanvasText;
+  }
+
+  .fx-bead-slot[data-active] .fx-bead-label__on {
+    color: HighlightText;
+  }
+
+  .fx-bead-slot:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  .fx-pressable::after {
+    display: none;
+  }
+
+  .fx-field[aria-invalid='true'] {
+    border: 1px solid Mark;
+    box-shadow: none;
+  }
+}
+/* ══════════════════════════════════════════════════════════════════════════
+   原生 <button> 的按压反馈兜底（2026-11-11）
+   ──────────────────────────────────────────────────────────────────────────
+   背景：全站 91 个裸 `<button>` 里，只有 1 个自带按压反馈；<Button> 组件
+   走 `.fx-pressable`（内建，覆盖 ~140 处），但**直接写 <button> 的那 90 处
+   点下去毫无反馈** —— 手指按下和松开看起来一模一样，用户会以为没点中。
+
+   为什么不逐个给它们加 `.fx-pressable`：
+     · 要改 90 处 tsx（跨 30 个文件），每一处都可能碰到该文件的行内
+       `className` 拼接逻辑；
+     · `.fx-pressable` 带 `::after` 光环与 `position: relative`，
+       塞进 flex/inline 的紧凑控件里会改变布局；
+     · 这 90 个按钮尺寸差异极大（26px 的小图标按钮 → 56px 的整行卡片）。
+
+   所以这里只补**最小的一层物理反馈**：透明度轻降。它
+     · 不改尺寸 → 不会引起任何布局位移（这是最大的安全性来源）；
+     · 不改颜色 → 不影响任何主题/语义色；
+     · 用 `:where()` 包住 → 特异度 0，任何显式写法都能覆盖它，
+       包括 `.fx-pressable` 的 scale 通路（两者不会打架）。
+
+   排除项都是"不该有按压观感"的：
+     · `:disabled` / `[aria-disabled='true']` —— 按不动的东西不该有反应；
+     · `[data-no-press]` —— 给需要静默的控件（如拖拽把手）留逃生口。
+   ══════════════════════════════════════════════════════════════════════════ */
+:where(button:not(:disabled):not([aria-disabled='true']):not([data-no-press])):active {
+  opacity: 0.72;
+}
+
+/* 降级：减少动态效果时不牺牲反馈 —— 用同样的透明度，只是不加任何过渡。
+   透明度变化本身属于"状态指示"而非"动效"，保留它是正确的。 */
+@media (prefers-reduced-motion: reduce) {
+  :where(button:not(:disabled):not([aria-disabled='true']):not([data-no-press])) {
+    transition: none;
+  }
+}

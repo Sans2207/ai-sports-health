@@ -1,0 +1,52 @@
+# ============================================================================
+# Caddy：反向代理 + 自动 HTTPS + 静态文件托管（规格 §10.2）
+#
+# 中国大陆节点说明（规格 §10.1）：
+#   - 域名需备案才能用 80/443；未备案只能用 IP + 非标准端口
+#   - 不想备案可以把 DOMAIN 换成香港/新加坡节点
+# 用法：把 ash.example.com 换成你的域名；未备案时改用 :8443 并加 tls internal
+# ============================================================================
+
+{
+	email admin@example.com
+	# 2C2G 上关掉不必要的日志，省磁盘与内存
+	log {
+		level WARN
+	}
+}
+
+ash.example.com {
+	encode zstd gzip
+
+	# ---- 安全响应头 ----
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# ---- 上传文件（本地磁盘托管，不用 MinIO）----
+	# 3Mbps 带宽下图片是主要流量，交给 Caddy 直接发静态文件，别绕 Node
+	handle_path /uploads/* {
+		root * /srv/uploads
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# ---- 其余全部转发给 Next.js ----
+	handle {
+		reverse_proxy app:3000 {
+			# SSE（AI 对话）不能被缓冲，否则前端收不到分片
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
+
+# 未备案场景：用 IP + 非标准端口，自签证书
+# :8443 {
+# 	tls internal
+# 	reverse_proxy app:3000
+# }

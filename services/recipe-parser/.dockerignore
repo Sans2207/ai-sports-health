@@ -1,0 +1,13 @@
+# 构建上下文精简，减小镜像层体积
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+tests/
+uploads/
+.env
+*.md

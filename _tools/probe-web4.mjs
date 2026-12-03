@@ -1,0 +1,12 @@
+import { chromium } from "playwright";
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 360, height: 740 }, locale: "zh-CN" });
+const p = await ctx.newPage();
+const seen = new Set();
+p.on("pageerror", (e) => { const k = "PAGEERROR " + e.message.slice(0, 300); if (!seen.has(k)) { seen.add(k); console.log("  " + k); } });
+p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") { const k = m.type().toUpperCase() + " " + m.text().slice(0, 300); if (!seen.has(k)) { seen.add(k); console.log("  " + k); } } });
+p.on("framenavigated", (f) => { if (f === p.mainFrame()) console.log("  NAV", f.url().slice(0, 80)); });
+p.goto("http://localhost:3500/", { waitUntil: "commit", timeout: 30000 }).catch((e) => console.log("  goto:", e.message.slice(0, 60)));
+await p.waitForTimeout(12000);
+console.log(`  总报错种类: ${seen.size}`);
+await b.close();

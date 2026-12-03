@@ -1,0 +1,100 @@
+name: QA（第 18 章）
+
+# 第 18 章的自动化部分在 CI 里跑一遍。
+# 与 ci.yml 分开：ci.yml 是"能不能构建"，这里是"构建出来的东西能不能用"。
+# 包含：种子数据验收 → 起服务 → 双视口逐路由自测 → 首屏体积断言。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: 'postgresql://ash:ash_dev_password@localhost:5432/ai_sports_health?schema=public'
+  APP_ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+  # 免登录 + 用种子主账号浏览（§18.1 测试账号）
+  REQUIRE_LOGIN: 'false'
+  DEFAULT_USER_EMAIL: 'test-owner@ash.local'
+  DATA_SOURCE: 'database'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  acceptance:
+    name: 种子验收 + 全路由自测
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ash
+          POSTGRES_PASSWORD: ash_dev_password
+          POSTGRES_DB: ai_sports_health
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 生成 Prisma Client
+        run: pnpm --filter @ash/db run generate
+
+      - name: 建表
+        run: pnpm --filter @ash/db exec node scripts/prisma.mjs migrate deploy || pnpm --filter @ash/db run push
+
+      - name: 应用原生 SQL（扩展 / 索引 / 审计函数）
+        run: pnpm --filter @ash/db run sql
+
+      - name: §18.2 写入完整测试数据集
+        run: pnpm --filter @ash/db run seed:full
+
+      - name: §18.2 种子数据验收（必须全绿）
+        run: pnpm --filter @ash/db run seed:verify
+
+      - name: 构建
+        run: pnpm --filter @ash/web build
+
+      - name: §18.5 首屏体积断言（≤262KB gzip）
+        run: pnpm --filter @ash/web run check:bundle
+
+      - name: 安装 Playwright 浏览器
+        run: npx playwright install --with-deps chromium
+
+      - name: 起服务（后台）
+        run: |
+          pnpm --filter @ash/web start --port 3100 &
+          npx wait-on http://localhost:3100/api/health --timeout 120000
+
+      - name: §18.3 / §18.6 全路由双视口自测
+        run: pnpm qa
+
+      - name: 上传验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-evidence
+          path: docs/acceptance/
+          if-no-files-found: ignore

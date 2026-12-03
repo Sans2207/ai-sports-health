@@ -1,0 +1,490 @@
+/* ============================================================================
+ * dataviz.css —— 数据可视化（E28–E39）  owner: D
+ * ----------------------------------------------------------------------------
+ * 契约见 docs/css-ownership.md。摘要：
+ *   · 只写原生 CSS + var()；禁 @apply / @tailwind / @import / :root 令牌
+ *   · 本层负责"数据长什么样"：描线 / 面积 / 刻度 / 数值胶囊 / 幽灵线 / 目标带
+ *   · ⚠️ 面积图的 mask 会新建 backdrop root → 容器内不得放玻璃元素（方案 §2.2）
+ *
+ * ── 2026-10-30 批次 B（写手 D）：基座换成手绘 SVG ──────────────────────────
+ * recharts 已删。这里的类现在服务于 `features/charts/` 的手绘基座：
+ *   描线 .fx-draw（pathLength="1"）· 面积 .fx-area（动 mask-size）· 刻度 .fx-axis/.fx-grid
+ *   数值胶囊 .fx-chip（实色 + hairline，**不做真 blur**）· 目标带 .fx-target-band
+ *   幽灵线 .fx-ghost · 数据表 .fx-chart__table
+ *
+ * ⚠️ 语义变更（同批次）：`.fx-axis` 过去同时管「刻度线 stroke」和「刻度字 fill」，
+ *    结果两类元素共用一套声明，线条会把文字也描上边。现在拆成：
+ *    `.fx-axis` = 刻度**文字**（含字号/等宽数字）；`.fx-grid` = 刻度**线**（α .32）。
+ *    这两个类只被 features/charts 使用，拆分不影响其它写手的文件。
+ * ========================================================================== */
+
+/* ── 图表外壳 ─────────────────────────────────────────────────────────────
+   局部变量（限定在 .fx-chart 内，符合 css-ownership §3.3 的"允许"）：
+   --fx-step 是**起描间隔**（相邻路径错开多久开始），不是新的时长档；
+   时长仍只有六档之一（--d-slow / --d-quick）。 */
+.fx-chart {
+  --fx-step: 40ms;
+  position: relative;
+}
+
+.fx-chart__plot {
+  position: relative;
+  width: 100%;
+  /* 触摸：竖向滚动照常，横向拖动才归图表（否则手机上划不动页面） */
+  touch-action: pan-y;
+}
+
+.fx-chart__svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ── 描线（E28）：pathLength="1" 是前提 ────────────────────────────────────
+   给 <path pathLength="1"> 之后，stroke-dasharray/offset 直接写 1 即可，
+   **不需要 getTotalLength()**（那会强制一次同步布局，四张图同时描会卡）。 */
+.fx-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: fx-draw var(--d-slow) var(--ease-cinema) forwards;
+}
+
+/* 多序列时依次起描：同一张图里不会出现两条线同时从零点冒出来 */
+.fx-chart .fx-draw {
+  animation-delay: calc(var(--fx-i, 0) * var(--fx-step) + var(--d-quick));
+}
+
+@keyframes fx-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 虚线（当前周期内的辅助线，例如移动平均）：它"本来就在那儿"，不做描线 */
+.fx-dashed {
+  stroke-dasharray: 5 4;
+}
+
+/* ── 面积晕染（E29）：动 mask 的**尺寸**，不动渐变本身 ────────────────────
+   写死 `linear-gradient(90deg,#000 0 100%)` 是全不透明，等于什么都没动；
+   真正产生"从左洇到右"的是 mask-size 0% → 100%。
+   `#000` 是遮罩模板（只取 alpha），不是视觉色，不参与配色。 */
+.fx-area {
+  -webkit-mask-image: linear-gradient(90deg, #000 0 100%);
+  mask-image: linear-gradient(90deg, #000 0 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 0% 100%;
+  mask-size: 0% 100%;
+  animation: fx-area-wipe var(--d-slow) var(--ease-cinema) forwards;
+}
+
+.fx-chart .fx-area {
+  animation-delay: calc(var(--fx-i, 0) * var(--fx-step) + var(--d-quick));
+}
+
+@keyframes fx-area-wipe {
+  to {
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+}
+
+/* 湿印（E29）：墨迹"洇开"，数据线下方 8% α 的同色模糊 */
+.fx-wet-ink {
+  filter: blur(6px);
+  opacity: 0.08;
+}
+
+/* ── 柱（E28 的柱版）：从基线长出来，时长与描线同一档 ─────────────────────── */
+.fx-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: fx-bar-rise var(--d-slow) var(--ease-cinema) both;
+}
+
+.fx-chart .fx-bar {
+  animation-delay: calc(var(--fx-i, 0) * var(--fx-step) * 0.5);
+}
+
+@keyframes fx-bar-rise {
+  from {
+    transform: scaleY(0.02);
+  }
+}
+
+/* ── 刻度（E39）：默认几乎不可见，但必须仍可读 ──────────────────────────
+   方案 §9.7 已修：原设计 10px/α.10 不可读 → 现在 11px 起、刻度线 α .32。 */
+.fx-axis {
+  font-size: var(--fs-75);
+  fill: var(--c-ink-3);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.fx-grid {
+  stroke: var(--c-line);
+  stroke-width: 1;
+  stroke-opacity: 0.32;
+  shape-rendering: crispEdges;
+}
+
+/* ── 目标带（E36）：一条低对比的区间底纹 + 上下 hairline，不用边框 ─────── */
+.fx-target-band {
+  fill: var(--c-ink);
+  fill-opacity: 0.04;
+}
+
+.fx-target-edge {
+  stroke: var(--c-ink);
+  stroke-opacity: 0.16;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* ── 幽灵线（E35）：上一周期的对比线，永远比当前线淡一档 ───────────────── */
+.fx-ghost {
+  stroke: var(--c-ink-3);
+  stroke-opacity: 0.45;
+  stroke-dasharray: 3 3;
+  fill: none;
+}
+
+/* ── 十字游标：鼠标悬停与键盘游标共用的同一个"读数位置" ───────────────── */
+.fx-crosshair {
+  stroke: var(--c-ink);
+  stroke-opacity: 0.22;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* ── 坐标轴强调（2026-10-31）───────────────────────────────────────────────
+   改前只有横向网格、没有 X 轴基线，图读起来"没有底"、像漂在卡片里。
+   基线比网格线重一档（α .45 vs .32），但仍是中性色 —— 强调层级，不引入色相。 */
+.fx-axis-line {
+  stroke: var(--c-ink-3);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* ── 拖动 scrub（2026-10-31）───────────────────────────────────────────────
+   绘图区平时是十字光标；按住拖动时换成左右箭头，明确"这根轴可以拖"。
+   touch-action: pan-y 已在 .fx-chart__plot 上，手机上竖向滚动不受影响。 */
+.fx-chart__plot {
+  cursor: crosshair;
+}
+
+.fx-chart__plot.is-scrubbing {
+  cursor: ew-resize;
+}
+
+/* 正在读的那一列：极淡一竖。区分于十字游标（那是"读数位置"，这是"拖动模式"） */
+.fx-scrub-band {
+  fill: var(--c-ink);
+  fill-opacity: 0.045;
+}
+
+/* ── 数据点点亮层（悬停 / 拖动 / 键盘游标）─────────────────────────────────
+   三层分工：光晕负责被看见，实心点负责"是哪一个值"，细环把点从渐变填充上抠出来。
+   半径由基座按 px 写死（SVG 单位），这里只管颜色与过渡。 */
+.fx-point {
+  stroke: var(--c-card);
+  stroke-width: 2;
+}
+
+.fx-point-halo {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+
+.fx-point-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+}
+
+.fx-point-set {
+  transition:
+    opacity var(--d-quick) var(--ease-out),
+    transform var(--d-quick) var(--ease-out);
+}
+
+/* 圈选高亮（组数据面板）：一整列低对比底色 */
+.fx-highlight {
+  fill: var(--c-accent-2);
+  fill-opacity: 0.08;
+}
+
+/* ── 数值胶囊（E30）：实色 tint + hairline ────────────────────────────────
+   **不做真 blur**：面积图的 mask 已经新建了 backdrop root（方案 §2.2），
+   在这个子树里 backdrop-filter 采样不到页面背景，只会糊成一团脏。
+   位置由基座按数据点算，这里只负责形状与排版。 */
+.fx-chip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 6.5rem;
+  max-width: 12rem;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--c-card);
+  box-shadow: var(--sh-2), inset 0 0 0 1px var(--c-hairline);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+/* 点靠近顶部时翻到下方，避免胶囊被裁掉 */
+.fx-chip.is-below {
+  transform: translate(-50%, 12px);
+}
+
+.fx-chip__head {
+  font-size: var(--fs-75);
+  color: var(--c-ink-3);
+}
+
+.fx-chip__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-100);
+  line-height: 1.35;
+  color: var(--c-ink);
+}
+
+.fx-chip__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  align-self: center;
+  border-radius: var(--r-pill);
+}
+
+.fx-chip__name {
+  color: var(--c-ink-2);
+}
+
+.fx-chip__value {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.fx-chip__value em {
+  margin-left: var(--sp-1);
+  font-size: var(--fs-75);
+  font-style: normal;
+  font-weight: 400;
+  color: var(--c-ink-3);
+}
+
+/* ── 数据点热区（≤24 点的稀疏图）─────────────────────────────────────────
+   28×28 的真 <button>：键盘 Tab 得到、读屏念得出 aria-label。
+   pointer-events: none —— 悬停交给绘图区统一算最近点，避免热区互相抢事件。 */
+.fx-hot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* ── 图例：颜色之外还有文字与线型，灰度下也分得清（1.4.1）──────────────── */
+.fx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  font-size: var(--fs-75);
+  color: var(--c-ink-3);
+  list-style: none;
+}
+
+.fx-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.fx-legend__mark {
+  width: 14px;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.fx-legend__mark.is-dashed {
+  border-top-style: dashed;
+}
+
+/* ── 「查看数据表」：原生 details/summary，零 JS、纯键盘可用 ──────────────── */
+.fx-chart__table {
+  margin-top: var(--sp-1);
+}
+
+.fx-chart__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  /* 触控目标 ≥44（--tap-min），不是一排点不动的小字 */
+  min-height: var(--tap-min);
+  font-size: var(--fs-100);
+  font-weight: 500;
+  color: var(--c-ink-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fx-chart__summary::-webkit-details-marker {
+  display: none;
+}
+
+.fx-chart__summary::before {
+  content: '▸';
+  font-size: var(--fs-75);
+  line-height: 1;
+}
+
+.fx-chart__table[open] .fx-chart__summary::before {
+  content: '▾';
+}
+
+.fx-chart__summary:hover {
+  color: var(--c-ink-2);
+}
+
+.fx-chart__scroll {
+  max-height: 15rem;
+  overflow: auto;
+  border-radius: var(--r-sm);
+}
+
+.fx-chart__scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-100);
+}
+
+.fx-chart__scroll th,
+.fx-chart__scroll td {
+  padding: var(--sp-1) var(--sp-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fx-chart__scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--c-card-2);
+  font-weight: 500;
+  color: var(--c-ink-3);
+  text-align: right;
+}
+
+.fx-chart__scroll thead th:first-child,
+.fx-chart__scroll tbody th {
+  text-align: left;
+}
+
+.fx-chart__scroll tbody th {
+  font-weight: 400;
+  color: var(--c-ink-2);
+}
+
+.fx-chart__scroll tbody tr + tr {
+  border-top: 1px solid var(--c-line-soft);
+}
+
+/* ── 降级：reduced-motion 下直接给终态（绝不能停在 0 = 空白图） ──────────── */
+@media (prefers-reduced-motion: reduce) {
+  .fx-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .fx-area {
+    animation: none;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+  .fx-bar {
+    animation: none;
+  }
+  .fx-wet-ink {
+    filter: none;
+  }
+  .fx-chip {
+    transition: none;
+  }
+  /* 点亮层：过渡是纯装饰，降级时直接落位（点仍然出现，信息不丢） */
+  .fx-point-set {
+    transition: none;
+  }
+}
+
+/* 高对比模式：坐标轴需要真实可见 */
+@media (forced-colors: active) {
+  .fx-axis {
+    fill: CanvasText;
+  }
+  .fx-grid {
+    stroke: CanvasText;
+    stroke-opacity: 1;
+  }
+  .fx-target-band {
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-opacity: 0.4;
+  }
+  .fx-target-edge {
+    stroke: CanvasText;
+    stroke-opacity: 0.8;
+  }
+  .fx-ghost {
+    stroke: GrayText;
+    stroke-opacity: 1;
+  }
+  /* 高对比模式：基线与点亮层必须能被系统色接管，否则等于没画 */
+  .fx-axis-line {
+    stroke: CanvasText;
+    stroke-opacity: 1;
+  }
+  .fx-scrub-band {
+    fill: CanvasText;
+    fill-opacity: 0.08;
+  }
+  .fx-point,
+  .fx-point-halo,
+  .fx-point-ring {
+    forced-color-adjust: none;
+  }
+  .fx-chip {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .fx-legend__mark {
+    color: CanvasText;
+  }
+}
+
+/* ── E31 进度环（packages/ui/src/progress.tsx）───────────────────────
+   环是全站共用的组件，类名也只在这里定一次：
+   `fx-ring__track` 底环 / `fx-ring__arc` 值弧 / `fx-ring__over` 超额弧。
+   高对比度模式下浏览器不会改写 SVG 的表现属性，所以必须显式换成系统色，
+   否则"环和底环同色"——那等于没有边界。 */
+@media (forced-colors: active) {
+  .fx-ring__track {
+    stroke: CanvasText;
+    stroke-opacity: 0.35;
+  }
+  .fx-ring__arc {
+    stroke: CanvasText;
+    stroke-opacity: 1;
+  }
+  .fx-ring__over {
+    stroke: LinkText;
+  }
+}

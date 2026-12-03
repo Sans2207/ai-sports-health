@@ -1,0 +1,51 @@
+# ============================================================================
+# 本地开发用的 PostgreSQL（规格 §5.2：PostgreSQL 16 + pg_trgm + pgvector）
+#
+# 与 docker/docker-compose.yml（生产部署）分开：
+#   - 这份只跑数据库，端口用 55432 避开本机可能已占用的 5432
+#   - 数据卷独立，随便删
+#
+# 启动：docker compose -f docker/docker-compose.dev.yml up -d
+# 连接：postgresql://ash:ash_dev_password@localhost:55432/ai_sports_health
+# ============================================================================
+
+services:
+  postgres-dev:
+    image: pgvector/pgvector:pg16
+    container_name: ash-postgres-dev
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:55432:5432'
+    environment:
+      POSTGRES_USER: ash
+      POSTGRES_PASSWORD: ash_dev_password
+      POSTGRES_DB: ai_sports_health
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      # ⚠️ 2026-10-23 从 20 提到 50。原值 20 太小：首页 getDashboard() 一次
+      # Promise.all 就并发查十几张表，加上 Next 的多个渲染 worker 和
+      # Prisma 连接池各自持有连接，很容易把 20 个槽位吃干 → 页面直接 500
+      # （Prisma P2037 "too many clients already"），连 psql 都连不进去排查。
+      # 本地开发库给到 50 毫无压力（每个连接基础开销约 10MB 以内）。
+      #
+      # ⚠️ 2026-10-30 **再从 50 提到 200**。原因同上，但量级变了：
+      # 多个 agent / 多个 `next dev` 同时跑时，**每个 Next 进程的 Prisma 池默认是
+      # `2×CPU核数+1`**（本机 16 核 → 33 条/进程）。两个进程就能吃满 50，
+      # 而且这值写死在容器 command line 里，`ALTER SYSTEM` 会被它覆盖 —— 只能改这里。
+      # 200 条对本地开发库仍然毫无压力（内存上限内），并且留出"多进程并行"的余量。
+      - -c
+      - max_connections=200
+      - -c
+      - log_min_duration_statement=300
+    volumes:
+      - ash_pg_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ash -d ai_sports_health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ash_pg_dev_data:

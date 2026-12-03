@@ -1,0 +1,380 @@
+/* ============================================================================
+ * motion.css —— 运动与转场（E16–E27）  owner: A
+ * ----------------------------------------------------------------------------
+ * 契约见 docs/css-ownership.md。摘要：
+ *   · 只写原生 CSS + var()；禁 @apply / @tailwind / @import / :root 令牌
+ *   · 本层在层叠里**最后一个**加载（layout.tsx 顺序 ⑤），所以允许覆盖前三层的过渡
+ *   · 现有 `RevealGroup`（packages/ui/src/motion.tsx）与 `.lg-drop` 已实现多桩，
+ *     **优先复用，不要重造**（方案 §4.1）
+ *
+ * ── 本文件的四块内容 ──────────────────────────────────────────────────
+ *  §1 可中断性规范 `.fx-interruptible`（§3.6，P0，见下方审计表）
+ *  §2 进场 / 揭示（E19）—— 纯 CSS 兜底版 + 位移尺度冻结
+ *  §3 共享元素（E16）—— View Transition 的时长/曲线/可点穿
+ *  §4 滚动驱动：顶栏压缩（E23）+ 纵深视差（E25）
+ *  §5 prefers-reduced-motion 全覆盖
+ *
+ * ── 三条不能碰的红线（都会让效果静默失效，不报错）─────────────────────
+ *  ① **不在同一元素上混 `animation` + `transition`**。`animation` 重播会从 0
+ *     开始（连点三次就闪三次原点），`transition` 天然"从当前值改道"。见 §1。
+ *  ② **不给玻璃的祖先链加 `filter` / `mask` / `opacity<1` / `will-change` /
+ *     `transform`** —— 任一都会新建 backdrop root，`.lg*` 与 `.ash-card` 的
+ *     玻璃立刻退化成"一层半透明底色"（方案 §2.2 / globals.css `.lg--bar` 注释）。
+ *     §4 的视差因此只写 `translate`，并且**只允许挂在非玻璃子树内部**。
+ *  ③ **时长只许六档、缓动只许四条、弹簧不写 CSS**（弹簧是 JS 参数，写进 CSS
+ *     会被静默丢弃）。本文件里没有任何裸 `ms` 字面量。
+ * ========================================================================== */
+
+/* ==========================================================================
+ * §1 可中断性（方案 §3.6）——"顶级产品 vs 演示稿"的分界线
+ * --------------------------------------------------------------------------
+ * 演示稿里动画永远从头播到尾；真实用户会在 300ms 内连点三次。
+ * **动画不能"排队重播"，只能"从当前状态改道"。**
+ *
+ * ── 2026-10-30 审计（改前 → 改后）──────────────────────────────────────
+ * 逐条扫过 `styles/*.css` + `components/*` + `features/*` 里的全部
+ * `transition` / `animation`，按 §3.6 的六个场景归类：
+ *
+ *  | # | 场景 | 改前 | 判定 | 处置 |
+ *  |---|------|------|------|------|
+ *  | 1 | 连点同一个按钮 | 全站交互反馈都是 Tailwind `transition-*` | ✅ 本来就对 | 仍保持 `transition`，本条写进规范禁止新人改回 `animation` |
+ *  | 2 | 快速切 Tab（底栏液滴） | `.lg-drop` 用 `translate` + 变量 `--lg-i` | ✅ 从当前位置改道（transition 重定向目标值） | 不动（`.lg-drop` 归 Lead） |
+ *  | 3 | 快速切 Tab（桌面指示器） | `transition-transform` + `translateX(index*100%)` | ✅ 同上 | 不动（bottom-nav.tsx） |
+ *  | 4 | 列表进场（RevealGroup） | `.stagger > *` 用 `animation: stagger-in … both` | ⚠️ `animation` 会重播。**但** 只在"容器首次进入视口"触发一次后 `unobserve`，且每个子项自己的 `--i` 不变 → 不构成连点重播 | 保留（复用既有实现，§4.1）；新增 `data-*` 守卫见 §2 注释 |
+ *  | 5 | 纯 CSS 进场 `.fx-rise` | `transition` on opacity/transform | ✅ 可中断 | 改成 `translate`/`opacity` 双属性（`transform` 留给别的动画，避免互相覆盖） |
+ *  | 6 | 顶栏滚动进度条 | `animation: scroll-progress … both` + `animation-timeline` | ✅ 滚动驱动，没有"重播"概念（进度由滚动位置决定） | 不动 |
+ *  | 7 | 路由转场未完成又点（E16） | 改前无 VT | 🆕 第二个 VT 由浏览器丢弃（同一时刻只允许一个 transition） | §3 加了 `::view-transition { pointer-events: none }`，让转场期间点击**不被吞掉**，避免用户以为"卡了"而反复点 |
+ *  | 8 | 主题揭示（E17） | 未实现 | — | 不在本批（归 Lead） |
+ *
+ * **结论：改前没有"连点排队重播"的真实缺陷**（全站交互反馈都是 transition）；
+ * 真正的风险是**新人以后加 `animation` 把可中断性弄丢**，所以这节做成规范类。
+ * 唯一需要"防回归"的是 `.fx-rise` 的 `transform` → 已改成独立属性，
+ * 与别处的 `scale`/`translate` 不打架（CSS 独立变换属性互不覆盖）。
+ * ------------------------------------------------------------------------ */
+
+/**
+ * 可中断过渡（默认档 T3 / 240ms / `--ease-out`）。
+ *
+ * 用法：任何"状态一变、元素就从 A 位置/透明度滑到 B"的地方。
+ * 判据（§3.6）：同一元素**再点一次时，它从当前位置继续走**，不是回到起点。
+ * `transition` 天然满足这一条 —— 改变目标值时，浏览器从**当前计算值**插值。
+ *
+ * 三条纪律（写在同一个类里，让违规一眼可见）：
+ *  1. `animation: none` —— 这个元素只许用 transition。带 `animation` 的元素
+ *     在状态回切时会**从 0 重播**（这就是"连点闪回"）。
+ *  2. 过渡属性**白名单**，不含 `filter` / `backdrop-filter` / `clip-path`
+ *     —— 它们会新建 backdrop root，玻璃会死；且 `filter` 无法合成，必掉帧。
+ *  3. 位移类用 `translate` / `scale` / `rotate` 三个**独立变换属性**，不用
+ *     `transform`。独立属性各自插值，两个类各动一个轴时不会互相覆盖
+ *     —— 这是"可中断"在 CSS 层面能拿到的最强保证。
+ *
+ * 规范类：当前 0 消费者，保留为"可施加的纪律"。不删的理由见方案 §3.6。
+ * （`scripts/audit-effects.mjs` 会把它报成"定义了但没上页面"，审计侧用
+ *   SPEC_ONLY 白名单显式声明 —— 是"声明为规范"，不是"被悄悄忽略"。）
+ * ⚠️ 别为了让审计好看就随便找个元素套上它：全站状态反馈本来就已经是
+ *    `transition`，硬加一个类只会覆盖掉人家调好的时长/曲线，是净损失。
+ */
+.fx-interruptible {
+  animation: none;
+  transition-property:
+    opacity,
+    color,
+    background-color,
+    border-color,
+    outline-color,
+    box-shadow,
+    translate,
+    scale,
+    rotate;
+  transition-duration: var(--d-med);
+  transition-timing-function: var(--ease-out);
+}
+
+/** T2 档：状态互换（选中 / 开关 / Tab 指示器），180ms 对称曲线，来回都利落 */
+.fx-interruptible--quick {
+  transition-duration: var(--d-quick);
+  transition-timing-function: var(--ease-inout);
+}
+
+/**
+ * T4 档：布局变化 / FLIP 落定 / Sheet 落位，320ms。
+ * **只用 `translate`/`scale`**：动 `width`/`height`/`top` 会让每一帧都重排，
+ * 而且会改变相邻元素位置（方案 §3.4 第 5 条：任何列表动画不得改变未参与元素的布局位置）。
+ */
+.fx-interruptible--layout {
+  transition-duration: var(--d-lay);
+  transition-timing-function: var(--ease-out);
+}
+
+/* ==========================================================================
+ * §2 进场 / 揭示（E19）—— 纯 CSS 兜底版
+ * --------------------------------------------------------------------------
+ * 真正的阶梯由 `RevealGroup` 的 IntersectionObserver 驱动（55ms 阶梯、
+ * 进场后 `unobserve`、不读 getBoundingClientRect）。这里只给**不依赖 JS**
+ * 的版本，用于 RSC 直出的静态区块。
+ *
+ * 尺度按方案 §3.4 第 3 条冻结（**不要再出现第 4 个像素值**）：
+ *   小控件 4px · 卡片 12px · 整屏 20px
+ * 45 个"12px"不会让人晕，45 个"随手写的 30px"会。
+ * ------------------------------------------------------------------------ */
+
+.fx-rise {
+  opacity: 0;
+  translate: 0 12px;
+}
+
+.fx-rise[data-shown] {
+  opacity: 1;
+  translate: none;
+  transition:
+    opacity var(--d-med) var(--ease-out),
+    translate var(--d-med) var(--ease-out);
+  /* 阶梯延迟由调用方写 `--fx-i`（0,1,2…），最大 6 项 —— 方案 §3.4 第 1 条 */
+  transition-delay: calc(var(--fx-i, 0) * 55ms);
+}
+
+/** 小控件（图标、徽标、行内数字） */
+.fx-rise--sm {
+  translate: 0 4px;
+}
+
+/** 整屏 / 首屏主卡 */
+.fx-rise--lg {
+  translate: 0 20px;
+}
+
+/* ==========================================================================
+ * §3 共享元素（E16 / V03 Morph）
+ * --------------------------------------------------------------------------
+ * 两端命名与 prefetch 逻辑在 `lib/motion/morph.tsx`；这里只负责"动多快、怎么动"。
+ *
+ * 三条约束：
+ *  ① **不要给 `.morph` 加 `filter` / `blur`**。Next 官方示例在
+ *     `::view-transition-image-pair(.morph)` 上加 `blur(3px)` 来遮插值瑕疵，
+ *     本仓不加：morph 的落点可能紧邻玻璃（摘要卡就在下面），而看一眼就够的
+ *     收益不值得引入 filter 这种会新建 backdrop root 的属性。宁可慢一点。
+ *  ② duration 走 `--d-slow`（T5 400ms / `--ease-cinema`）—— 方案 §3.1 把
+ *     "路由转场"明确定在 T5。形变比淡入需要更长时间，否则读作"闪了一下"。
+ *  ③ `old`/`new` 的交叉淡入用 `--d-med`：形变在移动，交叉太快会看见"两个东西"。
+ * ------------------------------------------------------------------------ */
+
+/* 所有 VT 组的默认时长：给 hero-* 一个兜底（个别组想改就单独写） */
+::view-transition-group(*) {
+  animation-duration: var(--d-slow);
+  animation-timing-function: var(--ease-cinema);
+}
+
+/* 共享元素（`.morph` 由 `<ViewTransition share="morph">` 打上）
+   位置 + 尺寸的插值由 group 做，两张快照的交叉由 old/new 做。 */
+::view-transition-group(.morph) {
+  animation-duration: var(--d-slow);
+  animation-timing-function: var(--ease-cinema);
+}
+
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  animation-duration: var(--d-med);
+  animation-timing-function: var(--ease-out);
+}
+
+/**
+ * 转场期间**不让遮罩吃掉点击**（方案 §3.6「路由转场未完成又点」）。
+ *
+ * ⛔ 删掉它 = 转场期间点击失效。这不是防御性代码，是功能修复（2026-10-30 实测）。
+ *
+ *    为什么：`::view-transition` 是覆盖全屏的伪元素树，**默认接收指针事件**。用户在
+ *    一次 400ms 的转场里点第二下，那一下落在快照上而不是真链接上 → 这一下
+ *    被吞掉 → 用户读作"点了没反应" → 然后他连点三次，越点越慌。
+ *    破案难度在于：**控制台零报错、元素检视看不到任何东西**（快照不是 DOM），
+ *    只能靠 `getEventListeners` / 打断点才找得到，所以一旦被删，下一个人会
+ *    重新从"是不是路由坏了"查起。
+ *
+ * 设成 `pointer-events: none` 之后，点击穿透到真实页面：要么正常导航
+ * （浏览器按规范丢弃第二次 VT），要么正常滚动。
+ * 出处：Next 官方 `view-transitions.md` 第 360 行起 "Keeping the page interactive"。
+ * ⚠️ 命中测试仍会跳过**被命名的**参与者（本仓任意时刻只有一对 hero-*），
+ *    代价可以忽略。
+ */
+::view-transition {
+  pointer-events: none;
+}
+
+/* 导航栏自身不参与变形（否则顶栏/底栏会跟着页面一起缩放）。
+   ⚠️ 这两组必须保留：`viewTransitionName: 'site-nav' | 'site-header'` 是
+   **有意为之**的（带 view-transition-name 会新建 backdrop root，玻璃因此
+   必须做成兄弟节点 `.lg--layer`）。**不要因为"看起来没用"就把它删掉。**
+
+   ⛔ **删下面这三组规则 = 顶栏文字重影。**
+   这个 bug 只有在**把转场慢放到 5s 逐帧看**才会发现；正常 400ms 速度下肉眼
+   只会以为"有点模糊/有残影"，所以极易被当成幻觉放过，也正是它会被误删的原因。
+   2026-10-30 实测到的真 bug：
+   上面 `::view-transition-group(*)` 给**所有**组都定了 400ms，包括 site-header。
+   两个页面顶栏高度不同时（滚动中的 48px vs 未滚动的 68/70px），组的 box 会在
+   400ms 里从旧高度插值到新高度，而 old/new 两张快照都钉在 opacity 1，
+   于是**两张不同高度的顶栏快照同时可见** —— 旧页的"全部记录"和新页的
+   "记录详情"叠在一起（验收截图 slow-2.png 可见）。
+   修法照抄 Next 官方 view-transitions 指南第 329~354 行 "Anchoring the header"：
+   组 `animation: none`（box 立刻落到终态）+ old `display: none`
+   （旧快照连一帧都不给）+ new `animation: none`（新快照直接落定）。
+   这样顶栏在整个转场里就是个**固定的锚点**，内容在它下面滑。
+   ⚠️ 删掉 `display: none` 那一条，重影立刻回来；删掉整段则连尺寸都在插值。 */
+::view-transition-group(site-nav),
+::view-transition-group(site-header) {
+  animation: none;
+  /* 顶栏盖在滑动内容之上，否则内容会从它上面划过去 */
+  z-index: 100;
+}
+
+::view-transition-old(site-nav),
+::view-transition-old(site-header) {
+  display: none;
+}
+
+::view-transition-new(site-nav),
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+/* ==========================================================================
+ * §4 滚动驱动（E23 顶栏压缩 / E25 纵深视差）
+ * --------------------------------------------------------------------------
+ * 为什么用 `animation-timeline: scroll()` 而不是 JS 监听滚动：
+ *   · 浏览器合成线程驱动，**零 JS、零监听、零常驻 rAF**（与项目"动效收敛即停帧"一致）；
+ *   · 不支持时 `@supports` 天然降级为静态，不存在"坏掉"的中间态。
+ * 为什么不用 ScrollTrigger：`lib/motion/gsap.ts` 里有完整理由（+17KB gzip + 常驻 ticker）。
+ * ------------------------------------------------------------------------ */
+
+@supports (animation-timeline: scroll()) {
+  /* ── E23 顶栏压缩（V02 Settle）────────────────────────────────────────
+   * 滚动 24px → 120px 之间，顶栏内行的上下内边距 12px → 2px（**高度减 20px**），
+   * 标题同时用 `scale` 降一档（视觉小一号，但不参与布局 —— scale 不动布局，
+   * 所以不会额外触发 `--header-h` 的 ResizeObserver）。
+   *
+   * ⚠️ 顶栏是玻璃。改高度 = 改 `.lg--layer` 的采样区（它 `absolute inset-0`
+   *    跟着父级走），所以**必须亲眼确认折射/模糊是跟着更新的**，不能只看 CSS。
+   *    实测见报告：滚动中顶栏背后内容的模糊程度连续变化 = 采样区在跟着动。
+   *
+   * ⚠️ `animation-fill-mode: both` 在这里是**要的**（与 globals.css 里
+   *    `scroll-hero` 的教训相反）：那个 bug 是"淡出被永久保留"，
+   *    这里的终态就是"压缩后"，滚过 120px 之后**必须停在压缩态**，
+   *    否则顶栏会"追着滚动长度反复变胖变瘦"。
+   *
+   * ⚠️ 被压缩的是**内行的 padding**，不是写死 88px/64px 的 height：
+   *    今日页是两行标题（≈88px），其余页是一行 + 44px 按钮（≈68px），
+   *    写死 height 会在某一类页面上把内容裁掉。减 20px 是两类页面**同样的观感**。
+   */
+  @keyframes fx-hdr-compact {
+    from {
+      padding-block: 12px;
+    }
+    to {
+      padding-block: 2px;
+    }
+  }
+
+  @keyframes fx-hdr-title-compact {
+    from {
+      scale: 1;
+    }
+    to {
+      scale: 0.92;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-app-header] [data-hdr-row] {
+      animation: fx-hdr-compact linear both;
+      animation-timeline: scroll(root);
+      /* 前 24px 不压缩：用户刚开始滚就压会让"顶部是封面"的感觉消失（方案 §5.1） */
+      animation-range: 24px 120px;
+    }
+
+    [data-app-header] [data-hdr-title] {
+      /* scale 的原点是左上：文字往左上角收，读作"字号降一档"而不是"整块缩小" */
+      transform-origin: left center;
+      animation: fx-hdr-title-compact linear both;
+      animation-timeline: scroll(root);
+      animation-range: 24px 120px;
+    }
+  }
+
+  /* ── E25 纵深视差（V01 Rise 的滚动变体）──────────────────────────────
+   * 内容随滚动位移**最多 12px**（方案 §3.4：整屏类位移 20px 是上限，视差取 12）。
+   *
+   * ⚠️⚠️ 使用前必读（这一条会让玻璃静默死掉）：
+   *   `.fx-parallax` **只能挂在"玻璃子树内部"的元素上**，绝不能是
+   *   `.lg*` / `.ash-card` 的祖先。原因：`translate` 会新建 backdrop root，
+   *   挂在祖先上 → 卡片/顶栏的 `backdrop-filter` 只能采样自己，玻璃变平。
+   *   ✅ 正确：`<Card><div class="fx-parallax">…</div></Card>`
+   *   ❌ 错误：`<div class="fx-parallax"><Card>…</Card></div>`
+   *   同理**不得**给它加 `filter` / `mask` / `will-change`。
+   */
+  @keyframes fx-parallax-drift {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 0 12px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fx-parallax {
+      animation: fx-parallax-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 400px;
+    }
+  }
+}
+
+/* ==========================================================================
+ * §5 降级：prefers-reduced-motion（方案 §9.2 逐效果降级表）
+ * --------------------------------------------------------------------------
+ * 原则只有一条：**降级不是把东西藏起来，是把"过程"去掉、留下"终值"。**
+ *   · E16 VT     → 不播（瞬时切换），配对逻辑照旧，功能不受影响；
+ *   · E19 揭示   → 直接给终态（opacity 1 / 无位移），**不是 opacity 0 卡住**；
+ *   · E23 压缩   → 不压缩（保持未压缩的 12px 内边距）—— 布局更完整，不会塌；
+ *   · E25 视差   → 归零（translate 0），元素仍在原位，不重叠不塌陷。
+ * ------------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  /* ── E19：进场直接给终态 ── */
+  .fx-rise,
+  .fx-rise[data-shown],
+  .fx-rise--sm,
+  .fx-rise--lg {
+    opacity: 1;
+    translate: none;
+    transform: none;
+    transition: none !important;
+  }
+
+  /* ── §1：可中断过渡**不额外处理**。
+        globals.css 第 394 行那条全局闸门已经对 `*` 做了
+        `transition-duration: 0.01ms !important`，这里再写一遍只是重复。
+        ⚠️ 但那条闸门只压 `animation-duration`，对**滚动驱动**动画无效
+        （`animation-timeline` 一旦生效，`animation-duration` 被忽略），
+        所以下面 E23/E25 必须自己显式 `animation: none`。 ── */
+
+  /* ── E23 / E25：滚动驱动全部关掉（关掉 = 回到未压缩 / 未位移的静态构图）── */
+  [data-app-header] [data-hdr-row],
+  [data-app-header] [data-hdr-title],
+  .fx-parallax {
+    animation: none !important;
+  }
+
+  /* 标题的 scale 归位（否则某些浏览器会把 animation:none 后的状态与上一帧混着画） */
+  [data-app-header] [data-hdr-title] {
+    scale: 1;
+  }
+
+  /* ── E16 / E17：所有 View Transition 不播（含 root 与 hero-*）──
+         用 duration 0s + delay 0s 而不是 animation:none：浏览器会照常完成
+         快照替换（瞬时），但不会残留任何一帧旧画面。 */
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

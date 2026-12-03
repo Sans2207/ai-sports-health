@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    // 浏览器/WebView 目标环境：只用 ES2022 + DOM 类型（globalThis.crypto），
+    // 显式清空 types 以证明本包不依赖 @types/node（src 里一旦写 node: 导入会直接 typecheck 失败）。
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src/**/*.ts"]
+}

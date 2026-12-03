@@ -1,0 +1,29 @@
+{
+  "name": "@ash/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "运动健康 · Android 壳工程（Capacitor 打包 APK，一套 Web UI 两端复用，规格 §3.8）",
+  "type": "module",
+  "scripts": {
+    "web:build": "pnpm --filter @ash/web build",
+    "sync": "cap sync android",
+    "open:android": "cap open android",
+    "apk:debug": "node scripts/build-apk.mjs",
+    "apk:prepare": "node scripts/build-apk.mjs --prepare",
+    "check:java": "node scripts/build-apk.mjs --check-java",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^6.1.0",
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/camera": "^6.1.2",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.2",
+    "@capacitor/preferences": "^6.0.3",
+    "@capacitor/push-notifications": "^6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "typescript": "^5.7.3"
+  }
+}
